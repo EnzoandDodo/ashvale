@@ -1,6 +1,6 @@
 # Ashvale — website edition (Phase 3)
 
-The same game as the claude.ai version, as a static website. Online play, sign-in, the shared map library and the ranked ladder are only available on claude.ai for now; the website plays against the computer and includes the map editor.
+The same game as the claude.ai version, as a static website. The website plays against the computer and includes the map editor. Online play and sign-in are only available on claude.ai for now. The shared map library and the ranked ladder have been removed.
 
 - **Music and sound effects**: an adaptive soundtrack per faction and a sound for every game event, generated in the browser (no audio files).
 - **Immersive 3D (Three.js, WebGPU with WebGL 2 fallback)**: drifting cloud shadows, sun shafts, swaying grass and trees, a forest beyond the map edge, glowing windows, crystals and staffs, chimney smoke and burning buildings. Attacks carry light: glowing bolts with trails that light the ground, weapon trails, hit sparks and spell flashes. Turn off *Glow and light effects* in Settings on slower tablets.
