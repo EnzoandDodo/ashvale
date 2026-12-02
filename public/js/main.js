@@ -1102,7 +1102,7 @@ function renderNet() {
   const ok = !!roomNS;
   $('#bHost').disabled = !ok; $('#bJoin').disabled = !ok; $('#joinCode').disabled = !ok;
   $('#netNote').textContent = tl(PLATFORM === 'web'
-    ? (ok ? 'Host a game and send friends the room code. They sign in on this site and join.' : WEB && WEB.configured ? 'Sign in to host or join online games. Playing the computer and the editor work without signing in.' : 'Add your Firebase settings to firebase-config.js to turn on online play (see README).')
+    ? (ok ? 'Host a game and send friends the room code. They sign in on this site and join.' : WEB && WEB.configured ? 'Sign in to host or join online games. Playing the computer and the editor work without signing in.' : 'Online play is not available on the website version yet.')
     : ok ? 'Share this page with friends (Contributor access), host a game, then send them the room code.' : 'Online play needs this page open on claude.ai while signed in. You can still play against the computer.');
 }
 $('#bSignIn').onclick = () => WEB && WEB.signIn().catch(e => toast(tl('Sign-in failed') + (e && e.code ? ` (${e.code})` : '')));
@@ -1519,7 +1519,7 @@ async function boot() {
     claudeUse('room').then(r => { roomNS = r; renderNet(); });
   } else {
     PLATFORM = 'web';
-    try { WEB = await (await import('./web.js')).initWeb(); } catch (e) { console.warn('website platform unavailable', e); WEB = { configured: false }; }
+    WEB = { configured: false };
     renderWho(); renderNet();
     if (WEB.configured) {
       userNS = WEB.user;
