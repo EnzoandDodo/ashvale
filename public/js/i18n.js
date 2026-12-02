@@ -34,7 +34,7 @@ const ZH = {
   'Online play is not set up on this site yet': '本網站尚未設定線上對戰',
   'Host a game and send friends the room code. They sign in on this site and join.': '建立遊戲後把房間代碼傳給朋友，他們在本網站登入即可加入。',
   'Sign in to host or join online games. Playing the computer and the editor work without signing in.': '登入後即可建立或加入線上對戰。不登入也能與電腦對戰及使用地圖編輯器。',
-  'Add your Firebase settings to firebase-config.js to turn on online play (see README).': '在 firebase-config.js 填入你的 Firebase 設定即可啟用線上對戰（請參閱 README）。',
+  'Online play is not available on the website version yet.': '網站版目前尚未提供線上對戰。',
   'Share this page with friends (Contributor access), host a game, then send them the room code.': '把此頁面分享給朋友（給予「參與者」權限），建立遊戲後再把房間代碼傳給他們。',
   'Online play needs this page open on claude.ai while signed in. You can still play against the computer.': '線上對戰需要在 claude.ai 登入後開啟此頁面。你仍然可以與電腦對戰。',
   'Could not connect directly to a player. Their network may need a TURN server (see README).': '無法直接連線到某位玩家，對方的網路可能需要 TURN 伺服器（請參閱 README）。',
