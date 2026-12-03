@@ -142,7 +142,7 @@ const ZH = {
   'That map is damaged': '這張地圖已損毀', 'Delete failed': '刪除失敗', 'Could not load the library': '無法載入地圖庫',
 
   // ---- editor ----
-  'New': '新地圖', 'Export': '匯出', 'Import': '匯入', 'Publish': '發布', 'Test vs computer': '與電腦測試', 'Exit': '離開', 'Map name': '地圖名稱',
+  'More': '更多', 'New': '新地圖', 'Export': '匯出', 'Import': '匯入', 'Publish': '發布', 'Test vs computer': '與電腦測試', 'Exit': '離開', 'Map name': '地圖名稱',
   'Paint with left drag · pan with right drag or arrow keys · wheel zooms': '左鍵拖曳繪製 · 右鍵拖曳或方向鍵移動 · 滾輪縮放',
   'Terrain': '地形', 'Objects': '物件', 'Start locations': '出生點', 'Monster camps': '怪物營地', 'Brush': '筆刷', 'View': '檢視',
   'Trees': '樹木', 'Clear trees': '清除樹木', 'Gold mine': '金礦', 'Remove mine': '移除金礦', 'Easy camp': '簡單營地', 'Medium camp': '中等營地', 'Hard camp': '困難營地',

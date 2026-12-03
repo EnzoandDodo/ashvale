@@ -165,6 +165,27 @@ body.tablet .cmd svg{width:30px;height:30px}
 .sw{width:14px;height:14px;border-radius:3px;flex:none;border:1px solid rgba(0,0,0,.5)}
 #ehint{position:fixed;left:220px;bottom:12px;padding:8px 12px;font-size:14px;color:var(--mut)}
 @media(max-width:640px){#epal{width:150px}#ehint{display:none}}
+#eTool,#eMore{display:none}
+/* Phones: the tool palette folds behind one button that shows the current tool and closes again after a
+   pick; the less used file buttons fold behind ⋯. */
+@media(max-width:640px),(max-height:520px){
+  #etop{margin:4px;padding:4px;gap:4px}
+  #etop button,#etop select{min-height:36px;padding:0 10px;font-size:14px}
+  #etop .esec{display:none}
+  #editor.more #etop .esec:not([hidden]){display:inline-flex;align-items:center}
+  #editor.more #etop input.esec{display:block;width:150px;min-height:36px}
+  #eMore{display:block;min-width:40px;padding:0}
+  #eTool{display:flex;align-items:center;gap:6px;position:fixed;left:6px;bottom:6px;min-height:40px;padding:0 12px;font-size:14px;pointer-events:auto;z-index:3}
+  #eTool .sw{width:16px;height:16px}
+  #epal{display:none;top:auto;bottom:52px;left:6px;width:176px;max-height:calc(100% - 110px);padding:6px;gap:3px}
+  #editor.pal #epal{display:flex}
+  #epal h3{font-size:12px;margin:3px 0 0}
+  #epal .note{display:none}
+  #epal .tools{gap:4px}
+  #epal .tools button{min-height:32px;font-size:12px;padding:0 5px;gap:4px}
+  #epal .sw{width:11px;height:11px}
+  #ehint{display:none}
+}
 
 /* modal */
 
@@ -302,12 +323,13 @@ body.tablet .cmd svg{width:30px;height:30px}
 
 <section id="editor" class="screen" aria-label="Map editor">
   <div id="etop" class="panel">
-    <input id="eName" maxlength="32" aria-label="Map name" data-i18n-aria="Map name">
-    <select id="eSize" aria-label="New map size"><option value="48">48 × 48</option><option value="64">64 × 64</option><option value="32">32 × 32</option></select>
-    <button id="eNew" data-i18n="New">New</button><button id="eSave" data-i18n="Save">Save</button><button id="eOpen" data-i18n="Open|file">Open</button><button id="eExport" data-i18n="Export">Export</button><button id="eImport" data-i18n="Import">Import</button><button id="ePublish" hidden data-i18n="Publish">Publish</button><button id="eLib" hidden data-i18n="Library">Library</button>
-    <button class="primary" id="eTest" data-i18n="Test vs computer">Test vs computer</button><button id="eExit" data-i18n="Exit">Exit</button>
+    <input id="eName" class="esec" maxlength="32" aria-label="Map name" data-i18n-aria="Map name">
+    <select id="eSize" class="esec" aria-label="New map size"><option value="48">48 × 48</option><option value="64">64 × 64</option><option value="32">32 × 32</option></select>
+    <button id="eNew" class="esec" data-i18n="New">New</button><button id="eSave" data-i18n="Save">Save</button><button id="eOpen" class="esec" data-i18n="Open|file">Open</button><button id="eExport" class="esec" data-i18n="Export">Export</button><button id="eImport" class="esec" data-i18n="Import">Import</button><button id="ePublish" class="esec" hidden data-i18n="Publish">Publish</button><button id="eLib" class="esec" hidden data-i18n="Library">Library</button>
+    <button class="primary" id="eTest" data-i18n="Test vs computer">Test vs computer</button><button id="eExit" data-i18n="Exit">Exit</button><button id="eMore" aria-expanded="false" aria-label="More" data-i18n-aria="More" title="More" data-i18n-title="More">⋯</button>
   </div>
   <div id="epal" class="panel"></div>
+  <button id="eTool" aria-expanded="false"></button>
   <div id="ehint" class="panel" data-i18n="Paint with left drag · pan with right drag or arrow keys · wheel zooms">Paint with left drag · pan with right drag or arrow keys · wheel zooms</div>
 </section>
 

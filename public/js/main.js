@@ -170,6 +170,7 @@ function applyStatic() {
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = tl(el.dataset.i18n);
   for (const el of document.querySelectorAll('[data-i18n-ph]')) el.placeholder = tl(el.dataset.i18nPh);
   for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', tl(el.dataset.i18nAria));
+  for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = tl(el.dataset.i18nTitle);
   document.title = tl('Ashvale RTS');
   const ls = document.querySelector('#langSel'); if (ls) ls.value = getLang();
 }
@@ -781,7 +782,7 @@ function touchDown(e) {
   clearTimeout(longTimer);
   if (touches.size === 1) {
     gesture = { type: 'tap', x: e.clientX, y: e.clientY };
-    if (ED) { if (ED.tool !== 'hand') { gesture.type = 'paint'; ED.paintAt(e.clientX, e.clientY, true); } else gesture.type = 'pan'; return; }
+    if (ED) { edFold(); if (ED.tool !== 'hand') { gesture.type = 'paint'; ED.paintAt(e.clientX, e.clientY, true); } else gesture.type = 'pan'; return; }
     longTimer = setTimeout(() => { if (gesture && gesture.type === 'tap') { gesture.type = 'long'; const hit = view.pickEnt(gesture.x, gesture.y, 1.4); if (hit && G.own(hit)) G.selectType(hit); } }, 520);
   } else if (touches.size === 2) {
     if (ED && gesture && gesture.type === 'paint') ED.endStroke();
@@ -1371,12 +1372,14 @@ class Editor {
       p.append(h('h3', { text: tl(title) })); const g = h('div', { class: 'tools' });
       for (const [id, label, col] of list) {
         const b = h('button', { 'data-t': id }, col ? h('span', { class: 'sw', style: `background:${col}` }) : null, tl(label));
-        b.onclick = () => { if (id[0] === 'b') this.brush = +id[1]; else this.tool = id; this.palette(); };
+        b.onclick = () => { if (id[0] === 'b') this.brush = +id[1]; else this.tool = id; this.palette(); edFold(); };
         if (id === this.tool || id === 'b' + this.brush) b.classList.add('on');
         g.append(b);
       }
       p.append(g);
     }
+    const cur = ETOOLS.flatMap(t => t[1]).find(t => t[0] === this.tool) || ['', '', ''];
+    $('#eTool').replaceChildren(cur[2] ? h('span', { class: 'sw', style: `background:${cur[2]}` }) : null, tl(cur[1]), this.tool === 'hand' ? '' : ' · ' + tl(['Small', 'Medium', 'Large'][this.brush - 1]), ' ▾');
     p.append(h('p', { class: 'note', text: tl('{w} × {h} · {s} starts · {m} mines · {c} camps · {t} trees', { w: this.map.w, h: this.map.h, s: this.map.starts.length, m: this.map.mines.length, c: this.map.camps.length, t: this.map.trees.size }) }));
   }
   syncEnts() {
@@ -1507,6 +1510,13 @@ $('#ePublish').onclick = () => {
 $('#eLib').onclick = () => openLibrary((m, code) => { const dm = decodeMap(code); if (dm) new Editor(dm); });
 $('#eTest').onclick = () => { ED.save(true); const iss = validateMap(ED.map); if (iss.length) return toast(tl(iss[0])); const m = cloneMap(ED.map); startLocal(m, m.starts.length >= 4 ? 'coop' : 'duel', settings.pick, settings.fog); };
 $('#eExit').onclick = () => { if (ED) ED.save(true); leave(); };
+// Phone layout: open/close the folded tool palette and the extra file buttons (no effect on wide screens).
+function edFold(which) {
+  const ed = $('#editor');
+  for (const [k, btn] of [['pal', '#eTool'], ['more', '#eMore']]) { const on = k === which && !ed.classList.contains(k); ed.classList.toggle(k, on); $(btn).setAttribute('aria-expanded', on); }
+}
+$('#eTool').onclick = () => edFold('pal');
+$('#eMore').onclick = () => edFold('more');
 $('#eName').addEventListener('change', () => ED && ED.save(true));
 
 // ---------- main loop ----------
