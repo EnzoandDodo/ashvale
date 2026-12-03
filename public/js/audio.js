@@ -1,5 +1,7 @@
-// Ashvale audio: everything is synthesized with the Web Audio API (no audio files).
-// Music: a 16th-note sequencer with calm layers (pad, lute, flute) and battle layers
+// Ashvale audio: sound effects are synthesized with the Web Audio API.
+// Background music: four recorded tracks (public/music/), picked at random and started at a random point;
+// when one ends another random one follows, forever. If the files can't be played, the synthesized music below is used.
+// Synthesized music: a 16th-note sequencer with calm layers (pad, lute, flute) and battle layers
 // (drums, bass ostinato, brass) whose volume follows combat intensity. One theme per faction.
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -24,6 +26,7 @@ export class AudioEngine {
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
     this.master.connect(comp).connect(c.destination);
     this.musicBus = c.createGain(); this.sfxBus = c.createGain(); this.musicBus.connect(this.master); this.sfxBus.connect(this.master);
+    this.trackBus = c.createGain(); this.trackBus.connect(this.master); // recorded music: no added reverb
     // simple generated reverb
     const len = Math.floor(c.sampleRate * 2.4), ir = c.createBuffer(2, len, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
@@ -47,6 +50,7 @@ export class AudioEngine {
     if (!this.ctx) return; const t = this.ctx.currentTime;
     this.master.gain.setTargetAtTime(this.muted ? 0 : 0.9, t, 0.05);
     this.musicBus.gain.setTargetAtTime(this.vol.music * 0.75, t, 0.05);
+    this.trackBus.gain.setTargetAtTime(this.vol.music * 0.6, t, 0.05);
     this.sfxBus.gain.setTargetAtTime(this.vol.sfx * 1.4, t, 0.05);
   }
 
@@ -207,9 +211,50 @@ const THEMES = [
 ];
 const chordTones = (root, q) => [root, root + (q === 'm' ? 3 : 4), root + 7];
 
+// The recorded tracks. One <audio> element is reused for every track, so phones that only allow
+// playback after a tap keep playing when the next track starts on its own.
+export const TRACKS = ['music/the-britons.mp3', 'music/galactic-rap.mp3', 'music/sergios-magic-dustbin.mp3', 'music/vibing-over-venus.mp3'];
+class Tracks {
+  constructor(a) {
+    this.a = a; this.on = false; this.last = -1; this.failed = 0; this.randomStart = false;
+    this.g = a.ctx.createGain(); this.g.gain.value = 0; this.g.connect(a.trackBus);
+    const el = this.el = new Audio(); el.preload = 'auto';
+    try { a.ctx.createMediaElementSource(el).connect(this.g); this.routed = true; } catch { this.routed = false; }
+    el.addEventListener('loadedmetadata', () => {
+      // start somewhere in the first 85% of the track, so there is always a good stretch left to hear
+      if (this.randomStart && isFinite(el.duration)) el.currentTime = Math.random() * el.duration * 0.85;
+      this.randomStart = false;
+    });
+    el.addEventListener('ended', () => this.next(false));
+    el.addEventListener('error', () => { if (++this.failed >= TRACKS.length) { this.on = false; this.onFail && this.onFail(); } else if (this.on) this.next(false); });
+    el.addEventListener('playing', () => { this.failed = 0; });
+  }
+  get ok() { return this.routed && this.failed < TRACKS.length; }
+  next(randomStart) {
+    let i = Math.floor(Math.random() * TRACKS.length);
+    if (TRACKS.length > 1 && i === this.last) i = (i + 1 + Math.floor(Math.random() * (TRACKS.length - 1))) % TRACKS.length;
+    this.last = i; this.randomStart = randomStart;
+    this.el.src = TRACKS[i]; if (this.on) this.el.play().catch(() => {});
+  }
+  play() {
+    const t = this.a.ctx.currentTime;
+    this.g.gain.cancelScheduledValues(t); this.g.gain.setTargetAtTime(1, t, 0.6);
+    if (this.on) { if (this.el.paused) this.el.play().catch(() => {}); return; }
+    this.on = true; clearTimeout(this.pauseT);
+    // a fresh random track at a random point each time music starts again (title, a new game, the editor)
+    if (!this.el.src || this.fresh) { this.fresh = false; this.next(true); } else this.el.play().catch(() => {});
+  }
+  stop(fade = 1.5) {
+    if (!this.on) return; this.on = false; this.fresh = true;
+    const t = this.a.ctx.currentTime; this.g.gain.cancelScheduledValues(t); this.g.gain.setTargetAtTime(0, t, fade / 3);
+    clearTimeout(this.pauseT); this.pauseT = setTimeout(() => { if (!this.on) this.el.pause(); }, fade * 1000 + 100);
+  }
+}
+
 class Music {
   constructor(a) {
     this.a = a; const c = a.ctx;
+    this.tracks = new Tracks(a); this.tracks.onFail = () => { const m = this.mode; this.mode = 'x'; if (m !== 'off') this.start(m, this.fac || 0); };
     this.bpm = 96; this.step = 0; this.nextT = 0; this.mode = 'off'; this.theme = THEMES[0]; this.int = 0; this.target = 0; this.timer = 0; this.cycle = 0;
     this.layers = {};
     for (const k of ['pad', 'harp', 'lead', 'bass', 'drums', 'brass', 'toms']) { const g = c.createGain(); g.gain.value = 0; g.connect(a.musicBus); this.layers[k] = g; }
@@ -218,6 +263,12 @@ class Music {
   // mode: 'title' | 'game' | 'editor' | 'off'; fac picks the theme.
   start(mode, fac = 0) {
     const a = this.a; if (!a.ctx) return;
+    if (this.tracks.ok) {
+      // recorded music: one continuous playlist for every screen; only 'off' stops it
+      this.mode = mode; this.fac = fac;
+      if (mode === 'off') this.tracks.stop(1.2); else this.tracks.play();
+      return;
+    }
     const newTheme = THEMES[fac] || THEMES[0];
     if (this.mode === mode && this.theme === newTheme && this.timer) return;
     this.mode = mode; this.theme = newTheme;
@@ -225,7 +276,7 @@ class Music {
     if (!this.timer) { this.step = 0; this.cycle = 0; this.nextT = a.ctx.currentTime + 0.15; this.timer = setInterval(() => this.tick(), 25); }
     this.target = mode === 'title' ? 0.15 : 0; this.int = this.target; this.mix(true);
   }
-  stop(fade = 1.5) { this.fadeAll(0, fade); setTimeout(() => { if (this.mode === 'off') { clearInterval(this.timer); this.timer = 0; } }, fade * 1000 + 100); this.mode = 'off'; }
+  stop(fade = 1.5) { this.tracks.stop(fade); this.fadeAll(0, fade); setTimeout(() => { if (this.mode === 'off') { clearInterval(this.timer); this.timer = 0; } }, fade * 1000 + 100); this.mode = 'off'; }
   fadeAll(v, s) { const t = this.a.ctx.currentTime; for (const g of Object.values(this.layers)) g.gain.setTargetAtTime(v, t, s / 3); }
   setIntensity(v) { this.target = clamp(v, 0, 1); }
   mix(now) {

@@ -1081,6 +1081,7 @@ function openHelp() {
       [`Ctrl+1–9, 1–9`, 'Control groups'], [tl('Arrows / screen edge'), 'Scroll'], [tl('Wheel'), 'Zoom'], [K('bars'), 'Show all health bars'], [K('chat'), 'Chat (online games)']]),
       h('p', { class: 'note', text: tl('Every key can be changed in Settings → Keyboard.') }),
       h('h3', { text: tl('Tablet') }), kv([[tl('Tap'), 'Select a unit, or command the selection'], [tl('Drag / pinch'), 'Scroll / zoom'], [tl('Long press'), 'Select all of that type'], [tl('BOX, then drag'), 'Select a group'], [tl('ADD'), 'Tap units to add them'], [tl('Build'), 'Tap to place the outline, tap it again to build']]),
+      h('h3', { text: tl('Music') }), h('p', { class: 'note', text: tl("Music by Kevin MacLeod (incompetech.com): “Galactic Rap”, “Sergio's Magic Dustbin” and “Vibing Over Venus”, licensed under Creative Commons: By Attribution 4.0 (creativecommons.org/licenses/by/4.0); “The Britons” from freepd.com (public domain). Converted to 64 kbps; “Vibing Over Venus” shortened to 6 minutes.") }),
       h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { text: tl('Keyboard settings'), onclick: () => openSettings('keys') }), h('button', { class: 'primary', text: tl('Got it'), onclick: closeModal })));
   });
 }
@@ -1806,7 +1807,7 @@ async function boot() {
       });
     }).catch(e => console.warn('website platform unavailable', e));
   }
-  window.__ashvale = { view, get G() { return G; }, get server() { return server; }, get conn() { return conn; } };
+  window.__ashvale = { view, get G() { return G; }, get server() { return server; }, get conn() { return conn; }, audio };
 }
 boot();
 }
