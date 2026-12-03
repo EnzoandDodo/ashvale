@@ -93,7 +93,7 @@ export class Sim {
         const q = s.q[d.id]; if (Array.isArray(q)) { e.q = q.slice(1).map(i => KINDS[i] && KINDS[i].id).filter(Boolean); if (e.q.length) e.qt = (q[0] / 100) * KI[e.q[0]].bt; }
       } else {
         const e = sim.addEnt(k, d.o, d.x, d.z, d.id); e.hp = d.hp; e.face = d.face;
-        if (k.hero) { const hs = s.hs[d.id] || []; e.lvl = hs[1] || 1; e.xp = hs[3] || 0; e.mana = hs[0] || 0; e.cds = [(hs[2] || 0) / 10, (hs[5] || 0) / 10, (hs[7] || 0) / 10]; if (d.st === 'd') { e.st = 'd'; e.resp = hs[4] || 5; } }
+        if (k.hero) { const hs = s.hs[d.id] || []; e.lvl = hs[1] || 1; e.xp = hs[3] || 0; e.mana = hs[0] || 0; e.cds = [(hs[2] || 0) / 10, (hs[5] || 0) / 10, (hs[7] || 0) / 10, (hs[8] || 0) / 10]; if (d.st === 'd') { e.st = 'd'; e.resp = hs[4] || 5; } }
         if (k.creep) e.camp = nearCamp(d.x, d.z);
         if (k.summon) e.life = 15;
         if (k.worker && d.o < 4) { if (d.ex) { e.carry = 10; e.ct = d.ex === 1 ? 'g' : 'l'; } e.ord = { k: 'gather', r: d.ex === 2 ? 'l' : 'g', m: 0, tr: -1, ph: d.ex ? 'back' : 'to' }; }
@@ -205,7 +205,7 @@ export class Sim {
     if (!id || this.ents.has(id)) { id = this.nextId; while (this.ents.has(id)) id = id % 4095 + 1; this.nextId = id % 4095 + 1; }
     const e = { id, k, o, x, z, hp: k.hp, face: 0, st: 'i', ac: 0, tg: 0, cd: 0, ord: null, bornT: this.time };
     if (k.u) Object.assign(e, { path: null, pkey: null, mvx: 0, mvz: 0, carry: 0, ct: null, slowT: 0, rootT: 0, rallyT: 0, frenzyT: 0, guardT: 0, hasteT: 0, weakT: 0, curseT: 0, acqT: Math.random() * 0.4, castT: 0 });
-    if (k.hero) Object.assign(e, { lvl: 1, xp: 0, mana: k.mana, cds: [0, 0, 0], resp: 0 });
+    if (k.hero) Object.assign(e, { lvl: 1, xp: 0, mana: k.mana, cds: [0, 0, 0, 0], resp: 0 });
     this.ents.set(id, e); return e;
   }
   placeBuilding(kind, o, tx, ty, force, fixedId) {
@@ -400,7 +400,7 @@ export class Sim {
       case 'clap': for (const t of near(e.x, e.z, A.radius, foe)) { this.damage(t, A.dmg + A.per * (L - 1), e.id); t.slowT = 3; } this.fxAdd('clap', e.x, e.z, -1, 0); break;
       case 'whirl': for (const t of near(e.x, e.z, A.radius, foe)) this.damage(t, A.dmg + A.per * (L - 1), e.id); this.fxAdd('whirl', e.x, e.z, -1, 0); break;
       case 'rally': for (const t of near(e.x, e.z, A.radius, friend)) t.rallyT = A.dur; this.fxAdd('rally', e.x, e.z, -1, 0); break;
-      case 'mend': for (const t of near(e.x, e.z, A.radius, friend)) t.hp = Math.min(this.maxHp(t), t.hp + A.heal + A.per * (L - 1)); this.fxAdd('mend', e.x, e.z, -1, 0); break;
+      case 'mend': case 'renew': for (const t of near(e.x, e.z, A.radius, friend)) t.hp = Math.min(this.maxHp(t), t.hp + A.heal + A.per * (L - 1)); this.fxAdd('mend', e.x, e.z, -1, 0); break;
       case 'frenzy': e.frenzyT = A.dur; this.fxAdd('frenzy', e.x, e.z, -1, 0); break;
       case 'sunburst': for (const t of near(x, z, A.radius, foe)) this.damage(t, A.dmg + A.per * (L - 1), e.id); this.fxAdd('sun', x, z, -1, 0); break;
       case 'snare': for (const t of near(x, z, A.radius, foe)) { this.damage(t, A.dmg + A.per * (L - 1), e.id); t.rootT = A.dur; } this.fxAdd('snare', x, z, -1, 0); break;
@@ -453,6 +453,19 @@ export class Sim {
   }
 
   // ---------- per-tick updates ----------
+  // Healers (Priest) mend the most hurt allied unit in range on their own, every few seconds.
+  healerTick(e, dt) {
+    if ((e.healT = (e.healT || 0) - dt) > 0) return;
+    let best = null, bf = 0.999;
+    for (const t of this.ents.values()) {
+      if (t === e || !t.k.u || !this.alive(t) || t.o >= 4 || this.isEnemy(e, t)) continue;
+      const f = t.hp / this.maxHp(t); if (f >= bf || Math.hypot(t.x - e.x, t.z - e.z) > e.k.hrange) continue;
+      best = t; bf = f;
+    }
+    if (!best) { e.healT = 0.5; return; }
+    best.hp = Math.min(this.maxHp(best), best.hp + e.k.heal); e.healT = e.k.hcd;
+    e.face = Math.atan2(best.x - e.x, best.z - e.z); this.fxAdd('pheal', best.x, best.z, e.o, Math.round(e.k.heal));
+  }
   updUnit(e) {
     const dt = TICK, k = e.k;
     if (e.st === 'd') { e.resp -= dt; if (e.resp <= 0) this.respawnHero(e); return; }
@@ -465,6 +478,7 @@ export class Sim {
     if (e.o < 4 && this.tickN % 10 === 0 && e.hp > 0) {
       const H = this.halls[e.o]; if (H) for (const b of H) if (Math.hypot(b.x - e.x, b.z - e.z) < 7) { if (e.hp < this.maxHp(e)) e.regenT = this.time; e.hp = Math.min(this.maxHp(e), e.hp + this.maxHp(e) * 0.015 * 0.5); break; }
     }
+    if (k.heal) this.healerTick(e, dt);
     if (e.castT > 0) { e.castT -= dt; e.st = 's'; return; }
     e.st = 'i';
     const o = e.ord, camp = k.creep && this.camps[e.camp];
@@ -821,7 +835,7 @@ export class Sim {
         else if (e.bp < 1) ex = Math.round(e.bp * 63);
         else if (e.q.length) ex = Math.round(e.qt / KI[e.q[0]].bt * 63);
         if (e.q && e.q.length) q[e.id] = [Math.round(e.qt / KI[e.q[0]].bt * 100), ...e.q.map(id => KI[id].i)];
-      } else if (e.k.hero) { ex = e.lvl; hs[e.id] = [e.mana | 0, e.lvl, Math.max(0, Math.ceil(e.cds[0] * 10)), Math.floor(e.xp), Math.ceil(e.resp), Math.max(0, Math.ceil(e.cds[1] * 10)), (e.rallyT > 0 ? 1 : 0) | (e.frenzyT > 0 ? 2 : 0), Math.max(0, Math.ceil(e.cds[2] * 10))]; }
+      } else if (e.k.hero) { ex = e.lvl; hs[e.id] = [e.mana | 0, e.lvl, Math.max(0, Math.ceil(e.cds[0] * 10)), Math.floor(e.xp), Math.ceil(e.resp), Math.max(0, Math.ceil(e.cds[1] * 10)), (e.rallyT > 0 ? 1 : 0) | (e.frenzyT > 0 ? 2 : 0), Math.max(0, Math.ceil(e.cds[2] * 10)), Math.max(0, Math.ceil(e.cds[3] * 10))]; }
       else if (e.carry) ex = e.ct === 'g' ? 1 : 2;
       else if (canRank(e.k)) ex = e.rank || 1;
       if (e.k.u) {
@@ -943,7 +957,7 @@ class AI {
         } else if (t.o === h.o && d < (A.radius || 4) && t.hp < s.maxHp(t) * 0.6) hurt++;
       }
       const fighting = h.ord && h.ord.k === 'attack';
-      const go = A.tgt === 'point' ? !!target && (best >= 2 || this.L < 1) : id === 'mend' ? hurt >= 2 || h.hp < s.maxHp(h) * 0.5
+      const go = A.tgt === 'point' ? !!target && (best >= 2 || this.L < 1) : id === 'mend' || id === 'renew' ? hurt >= 2 || h.hp < s.maxHp(h) * 0.5
         : ['rally', 'frenzy', 'wolves', 'bulwark', 'haste'].includes(id) ? fighting && (foes >= 2 || this.L < 1) : foes >= 2;
       if (go) this.cmd({ k: 'c', u: [h.id], ab: id, x: target ? target.x : h.x, z: target ? target.z : h.z });
     });
@@ -1046,8 +1060,10 @@ class AI {
       const k = order.map(id => KI[id]).find(k => s.canResearch(P, k)); if (k) this.cmd({ k: 'r', b: b.id, kind: k.id });
     }
     for (const b of has(F.barracks)) if (b.bp >= 1 && b.q.length < 2) {
-      const m = army.filter(e => e.k.role === 'melee').length, r = army.filter(e => e.k.role === 'ranged').length;
-      this.cmd({ k: 'r', b: b.id, kind: r < (m + r + 1) * ratio ? F.ranged : F.melee });
+      const m = army.filter(e => e.k.role === 'melee').length, r = army.filter(e => e.k.role === 'ranged').length, hl = army.filter(e => e.k.role === 'healer').length;
+      // about one healer for every five soldiers, once there is an army to look after
+      const kind = F.healer && m + r >= 4 && hl < Math.floor((m + r) / 5) ? F.healer : r < (m + r + 1) * ratio ? F.ranged : F.melee;
+      this.cmd({ k: 'r', b: b.id, kind });
     }
 
     // --- defend: anything hitting our buildings, or enemy soldiers near the base, calls the army home ---

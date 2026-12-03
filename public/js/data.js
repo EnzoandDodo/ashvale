@@ -22,8 +22,8 @@ export const SLOT_NAMES = ['Red', 'Blue', 'Teal', 'Violet'];
 export const CREEP = 5, NEUTRAL = 4;
 
 export const FACTIONS = [
-  { id: 'crown', name: 'Ashvale Crown', hall: 'hall', barracks: 'barracks', farm: 'farm', tower: 'tower', forge: 'forge', worker: 'worker', melee: 'footman', ranged: 'archer', heroes: ['warden', 'sage'] },
-  { id: 'thorn', name: 'Thornwild Clans', hall: 'lodge', barracks: 'warcamp', farm: 'burrow', tower: 'spire', forge: 'bonecraft', worker: 'gatherer', melee: 'brute', ranged: 'spearman', heroes: ['reaver', 'seer'] },
+  { id: 'crown', name: 'Ashvale Crown', hall: 'hall', barracks: 'barracks', farm: 'farm', tower: 'tower', forge: 'forge', worker: 'worker', melee: 'footman', ranged: 'archer', healer: 'priest', heroes: ['warden', 'sage'] },
+  { id: 'thorn', name: 'Thornwild Clans', hall: 'lodge', barracks: 'warcamp', farm: 'burrow', tower: 'spire', forge: 'bonecraft', worker: 'gatherer', melee: 'brute', ranged: 'spearman', healer: 'mender', heroes: ['reaver', 'seer'] },
 ];
 FACTIONS.forEach(f => { f.build = [f.hall, f.barracks, f.farm, f.tower, f.forge]; });
 export const HEROES = ['warden', 'sage', 'reaver', 'seer'];
@@ -34,7 +34,7 @@ export const randomHero = () => HEROES[Math.floor(Math.random() * HEROES.length)
 export const KINDS = [
   // ---- Ashvale Crown ----
   { id: 'hall', role: 'hall', name: 'Town Hall', b: 1, size: 3, hp: 1500, armor: 5, cost: [300, 150], bt: 45, food: 10, trains: ['worker'], drop: 1, sight: 10, desc: 'Trains workers. Workers drop gold and lumber here. +10 food.' },
-  { id: 'barracks', role: 'barracks', name: 'Barracks', b: 1, size: 3, hp: 1000, armor: 5, cost: [160, 60], bt: 28, trains: ['footman', 'archer'], sight: 7, desc: 'Trains Footmen and Archers.' },
+  { id: 'barracks', role: 'barracks', name: 'Barracks', b: 1, size: 3, hp: 1000, armor: 5, cost: [160, 60], bt: 28, trains: ['footman', 'archer', 'priest'], sight: 7, desc: 'Trains Footmen, Archers and Priests.' },
   { id: 'farm', role: 'farm', name: 'Farm', b: 1, size: 2, hp: 500, armor: 3, cost: [80, 20], bt: 16, food: 15, sight: 6, desc: 'Raises your food limit by 15.' },
   { id: 'tower', role: 'tower', name: 'Guard Tower', b: 1, size: 2, hp: 550, armor: 5, cost: [70, 80], bt: 22, dmg: 14, range: 7, cd: 1.1, proj: 1, sight: 10, desc: 'Shoots nearby enemies.' },
   { id: 'forge', role: 'forge', name: 'Forge', b: 1, size: 2, hp: 650, armor: 5, cost: [140, 80], bt: 25, research: 1, sight: 6, desc: 'Researches weapon and armor upgrades for soldiers.' },
@@ -43,7 +43,7 @@ export const KINDS = [
   { id: 'archer', role: 'ranged', name: 'Archer', u: 1, r: 0.36, hp: 300, armor: 0, spd: 2.8, dmg: 16, range: 5.5, cd: 1.5, proj: 1, cost: [130, 10], food: 2, bt: 15, sight: 8, xp: 30, desc: 'Ranged attacker.' },
   // ---- Thornwild Clans ----
   { id: 'lodge', role: 'hall', name: 'Great Lodge', b: 1, size: 3, hp: 1600, armor: 4, cost: [300, 150], bt: 45, food: 10, trains: ['gatherer'], drop: 1, sight: 10, desc: 'Trains gatherers. Resources are dropped here. +10 food.' },
-  { id: 'warcamp', role: 'barracks', name: 'War Camp', b: 1, size: 3, hp: 1100, armor: 4, cost: [170, 50], bt: 28, trains: ['brute', 'spearman'], sight: 7, desc: 'Trains Brutes and Spearthrowers.' },
+  { id: 'warcamp', role: 'barracks', name: 'War Camp', b: 1, size: 3, hp: 1100, armor: 4, cost: [170, 50], bt: 28, trains: ['brute', 'spearman', 'mender'], sight: 7, desc: 'Trains Brutes, Spearthrowers and Grove Menders.' },
   { id: 'burrow', role: 'farm', name: 'Burrow', b: 1, size: 2, hp: 550, armor: 3, cost: [90, 20], bt: 16, food: 15, sight: 6, desc: 'Raises your food limit by 15.' },
   { id: 'spire', role: 'tower', name: 'Thorn Spire', b: 1, size: 2, hp: 520, armor: 4, cost: [80, 70], bt: 22, dmg: 16, range: 6.5, cd: 1.3, proj: 1, sight: 10, desc: 'Hurls thorns at nearby enemies.' },
   { id: 'bonecraft', role: 'forge', name: 'Bonecraft Hut', b: 1, size: 2, hp: 650, armor: 4, cost: [140, 80], bt: 25, research: 1, sight: 6, desc: 'Researches weapon and armor upgrades for warriors.' },
@@ -56,7 +56,7 @@ export const KINDS = [
   { id: 'warden', role: 'hero', hero: 1, name: 'Warden', u: 1, r: 0.5, hp: 820, mana: 240, armor: 4, spd: 2.9, dmg: 30, range: 0.5, cd: 1.5, food: 0, sight: 10, xp: 100, abil: ['clap', 'bulwark', 'rally'], desc: 'Armored champion of the Crown.' },
   { id: 'sage', role: 'hero', hero: 1, name: 'Lumen Sage', u: 1, r: 0.45, hp: 660, mana: 320, armor: 2, spd: 2.9, dmg: 25, range: 5.5, cd: 1.6, proj: 1, food: 0, sight: 10, xp: 100, abil: ['mend', 'haste', 'sunburst'], desc: 'Healer and caster of the Crown.' },
   { id: 'reaver', role: 'hero', hero: 1, name: 'Bloodreaver', u: 1, r: 0.5, hp: 780, mana: 220, armor: 3, spd: 3.1, dmg: 32, range: 0.5, cd: 1.35, food: 0, sight: 10, xp: 100, abil: ['whirl', 'dread', 'frenzy'], desc: 'Axe-wielding warlord of the clans.' },
-  { id: 'seer', role: 'hero', hero: 1, name: 'Thornseer', u: 1, r: 0.45, hp: 640, mana: 320, armor: 2, spd: 2.9, dmg: 24, range: 5.5, cd: 1.6, proj: 1, food: 0, sight: 10, xp: 100, abil: ['snare', 'curse', 'wolves'], desc: 'Shaman who commands brambles and spirits.' },
+  { id: 'seer', role: 'hero', hero: 1, name: 'Thornseer', u: 1, r: 0.45, hp: 640, mana: 320, armor: 2, spd: 2.9, dmg: 24, range: 5.5, cd: 1.6, proj: 1, food: 0, sight: 10, xp: 100, abil: ['snare', 'curse', 'wolves', 'renew'], desc: 'Shaman who commands brambles and spirits.' },
   // ---- creeps and summons ----
   { id: 'ashwolf', role: 'creep', creep: 1, name: 'Ashwolf', u: 1, r: 0.4, hp: 300, armor: 1, spd: 3.2, dmg: 11, range: 0.45, cd: 1.1, sight: 6, xp: 40, bounty: 14 },
   { id: 'hexer', role: 'creep', creep: 1, name: 'Hollow Hexer', u: 1, r: 0.36, hp: 260, armor: 0, spd: 2.6, dmg: 15, range: 5, cd: 1.7, proj: 1, sight: 6, xp: 50, bounty: 18 },
@@ -67,6 +67,13 @@ export const KINDS = [
   { id: 'upw2', research: 'w', lvl: 2, name: 'Weapons II', cost: [175, 100], bt: 40, desc: '+2 more attack for your soldiers.' },
   { id: 'upa1', research: 'a', lvl: 1, name: 'Armor I', cost: [100, 50], bt: 30, desc: '+2 armor for your soldiers.' },
   { id: 'upa2', research: 'a', lvl: 2, name: 'Armor II', cost: [175, 100], bt: 40, desc: '+2 more armor for your soldiers.' },
+  // ---- added later (kept at the end so earlier kinds keep their numbers) ----
+  // Priest: a little weaker than the Archer, and heals the most hurt ally nearby every few seconds by itself.
+  { id: 'priest', role: 'healer', name: 'Priest', u: 1, r: 0.36, hp: 260, armor: 0, spd: 2.7, dmg: 10, range: 5, cd: 1.7, proj: 1, cost: [140, 30], food: 2, bt: 18, sight: 8, xp: 30,
+    heal: 25, hcd: 2.5, hrange: 5.5, desc: 'Heals the most hurt ally nearby every few seconds. Weak ranged attack.' },
+  // Grove Mender: the Thornwild healer, a little weaker than the Spearthrower, heals like the Priest.
+  { id: 'mender', role: 'healer', name: 'Grove Mender', u: 1, r: 0.37, hp: 280, armor: 0, spd: 2.6, dmg: 12, range: 4.5, cd: 1.8, proj: 1, cost: [145, 30], food: 2, bt: 18, sight: 8, xp: 30,
+    heal: 25, hcd: 2.5, hrange: 5.5, desc: 'Heals the most hurt ally nearby every few seconds. Weak ranged attack.' },
 ];
 export const KI = {};
 KINDS.forEach((k, i) => { k.i = i; KI[k.id] = k; });
@@ -80,6 +87,7 @@ export const ABIL = {
   whirl: { name: 'Whirling Axes', tgt: 'none', mana: 65, cd: 7, radius: 3, dmg: 85, per: 18, icon: 'whirl', desc: 'Spins and strikes every enemy nearby.' },
   frenzy: { name: 'Frenzy', tgt: 'none', lvl: 3, mana: 50, cd: 18, dur: 8, icon: 'frenzy', desc: '60% faster attacks and 20% faster movement for 8 s.' },
   snare: { name: 'Bramble Snare', tgt: 'point', mana: 70, cd: 9, range: 8, radius: 2.6, dmg: 40, per: 10, dur: 3, icon: 'snare', desc: 'Roots enemies in an area in place for 3 s.' },
+  renew: { name: 'Wild Renewal', tgt: 'none', mana: 70, cd: 9, radius: 5, heal: 120, per: 30, icon: 'renew', desc: 'Heals the Thornseer and nearby allied units.' },
   wolves: { name: 'Spirit Wolves', tgt: 'none', lvl: 3, mana: 100, cd: 30, dur: 35, icon: 'wolves', desc: 'Summons two spirit wolves for 35 s.' },
   // Buffs and debuffs (unlock at hero level 2)
   bulwark: { name: 'Bulwark', tgt: 'none', lvl: 2, mana: 70, cd: 22, radius: 6, dur: 8, icon: 'bulwark', desc: 'Buff: nearby allies take 35% less damage for 8 s.' },
@@ -119,7 +127,7 @@ export const CAMPS = [null, ['ashwolf', 'ashwolf'], ['ashwolf', 'hexer', 'ashwol
 export const KFIELDS = {
   hp: [1, 4000, 1], mana: [0, 1000, 10], armor: [0, 30, 1], dmg: [0, 500, 1], range: [0.3, 12, 0.1], cd: [0.2, 10, 0.05],
   spd: [0.5, 6, 0.1], sight: [0, 16, 1], gold: [0, 2000, 5], lumber: [0, 2000, 5], bt: [1, 300, 1], food: [0, 50, 1],
-  xp: [0, 500, 5], bounty: [0, 500, 1],
+  xp: [0, 500, 5], bounty: [0, 500, 1], heal: [0, 300, 1], hcd: [0.5, 20, 0.1], hrange: [1, 10, 0.5],
 };
 export const AFIELDS = { mana: [0, 500, 5], cd: [0.5, 120, 0.5], dmg: [0, 1000, 5], heal: [0, 1000, 5], per: [0, 200, 1], radius: [0.5, 12, 0.1], range: [1, 16, 0.5], dur: [0.5, 60, 0.5] };
 export const MINE_GOLD = 6000; // default gold in a mine; snapshots carry up to 6300
