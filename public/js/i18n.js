@@ -279,4 +279,5 @@ const ZH = {
   'Allowed {min} – {max}': '可設定範圍 {min} – {max}',
   'Tools': '工具', 'Put down {tool}': '放下{tool}', 'Deselect': '取消選擇', 'Remove': '移除',
   'Changed': '已修改',
+  'Computer heroes': '電腦的英雄', '{slot} · ally': '{slot} · 盟友', '{slot} · enemy': '{slot} · 敵人',
 };
