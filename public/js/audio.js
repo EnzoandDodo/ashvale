@@ -1,4 +1,6 @@
-// Ashvale audio: sound effects are synthesized with the Web Audio API.
+// Ashvale audio. Game cues (orders, alerts, abilities, level-ups, victory…) use recorded instruments
+// (public/sfx/, from the FluidR3 General MIDI soundfont); battle and nature noises (swords, arrows, footsteps,
+// birds…) are synthesized with the Web Audio API, which is also the fallback until the samples have loaded.
 // Background music: four recorded tracks (public/music/), picked at random and started at a random point;
 // when one ends another random one follows, forever. If the files can't be played, the synthesized music below is used.
 // Synthesized music: a 16th-note sequencer with calm layers (pad, lute, flute) and battle layers
@@ -38,6 +40,7 @@ export class AudioEngine {
     this.noiseBuf = nb;
     this.music = new Music(this);
     this.applyVol();
+    this.loadSamples();
     return true;
   }
   unlock() {
@@ -90,16 +93,42 @@ export class AudioEngine {
     if (!o.dest) this.ends.push(t + dur);
   }
 
+  // ---------- recorded instruments ----------
+  // Each instrument has a few C notes; other pitches play the nearest one faster or slower.
+  loadSamples() {
+    this.smp = {}; let left = 0;
+    for (const [name, [file, octs]] of Object.entries(INST)) for (const o of octs) {
+      left++;
+      fetch(`sfx/${file}-C${o}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+        .then(b => new Promise((ok, no) => this.ctx.decodeAudioData(b, ok, no)))
+        .then(buf => { (this.smp[name] = this.smp[name] || []).push([12 * (o + 1), buf]); })
+        .catch(() => {}).finally(() => { if (--left === 0) this.smpReady = Object.keys(INST).every(n => this.smp[n]); });
+    }
+  }
+  // Play instrument `name` at MIDI note m. o: g (volume), dur (cut with a short release), pan, rev, rel.
+  inst(name, m, t, o = {}) {
+    const set = this.smp && this.smp[name]; if (!set) return;
+    let best = set[0]; for (const s of set) if (Math.abs(s[0] - m) < Math.abs(best[0] - m)) best = s;
+    const c = this.ctx, src = c.createBufferSource(), g = c.createGain(), rate = Math.pow(2, (m - best[0]) / 12);
+    src.buffer = best[1]; src.playbackRate.value = rate;
+    const dur = Math.min(o.dur ?? 1.2, best[1].duration / rate), rel = Math.min(o.rel ?? 0.15, dur * 0.5), pk = o.g ?? 0.3;
+    g.gain.setValueAtTime(pk, t); g.gain.setValueAtTime(pk, t + dur - rel); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    src.connect(g).connect(this.out(o.pan, o.dest));
+    if (o.rev) { const r = c.createGain(); r.gain.value = o.rev; g.connect(r).connect(this.sfxRev); }
+    src.start(t); src.stop(t + dur + 0.02);
+    if (!o.dest) this.ends.push(t + dur);
+  }
+
   // Play a named effect. p: { pan: -1..1, g: volume scale, force: ignore limits }
   play(name, p = {}) {
     if (!this.ready || this.muted || this.vol.sfx <= 0) return false;
-    const fn = SFX[name]; if (!fn) return false;
+    const fn = (this.smpReady && ISFX[name]) || SFX[name]; if (!fn) return false;
     const now = this.ctx.currentTime;
     const r = RATE[name]; if (r && !p.force && now - (this.last[name] || -9) < r) return false;
     this.ends = this.ends.filter(e => e > now);
     if (this.ends.length > 40 && !p.force) return false;
     this.last[name] = now; this.count[name] = (this.count[name] || 0) + 1;
-    fn(this, now + 0.005, p.pan || 0, (p.g ?? 1) * (BOOST[name] || 1));
+    fn(this, now + 0.005, p.pan || 0, (p.g ?? 1) * (BOOST[name] || 1) * (fn === ISFX[name] ? (ILV[name] || 1) : 1));
     return true;
   }
 }
@@ -188,6 +217,75 @@ const SFX = {
   creak: (a, t, pan, g) => a.osc('sawtooth', 180, t, .5, { f1: 150, g: .025 * g, lp: 900, pan, vib: 30, vibD: 6 }),
   thump: (a, t, pan, g) => { a.osc('sine', 130, t, .2, { f1: 60, g: .2 * g, pan }); a.noise(t, .06, { type: 'lowpass', f: 500, g: .12 * g, pan }); },
   bird: (a, t, pan, g) => { const b = 2600 + Math.random() * 1200; for (let i = 0; i < 2 + (Math.random() * 3 | 0); i++) a.osc('sine', b, t + i * .13, .09, { f1: b * 1.35, g: .022 * g, pan, rev: .4 }); },
+};
+
+// ---------- instrument versions of the game cues ----------
+// name: [sample file prefix, octaves of the C notes we have]
+const INST = {
+  marimba: ['marimba', [4, 5, 6]], harp: ['orchestral_harp', [4, 5, 6]], trumpet: ['trumpet', [4, 5]], horn: ['french_horn', [3, 4]],
+  timpani: ['timpani', [2, 3]], taiko: ['taiko_drum', [2, 3]], bells: ['tubular_bells', [4, 5]], celesta: ['celesta', [5, 6]],
+  glock: ['glockenspiel', [6, 7]], pizz: ['pizzicato_strings', [4, 5]], wood: ['woodblock', [4, 5]], tuba: ['tuba', [2, 3]],
+  cello: ['cello', [3]], flute: ['flute', [5, 6]], kalimba: ['kalimba', [5]],
+};
+// Level match against the synthesized versions (measured offline), so mixing stays as before.
+const ILV = { ui: 5.37, select: 0.55, selectHero: 1.13, selectBuilding: 0.63, ack: 0.85, ackAtk: 0.34, ackWork: 0.7, error: 1.93, coins: 2.53, depGold: 2.06, depWood: 1.82, chop: 1.14, hammer: 1.33, place: 1.52, thump: 1.29, done: 4.85, ready: 1.97, readyHero: 0.88, lvl: 3.38, upg: 1.79, bounty: 2.74, gong: 4.93, chat: 2.25, alarm: 1.56, alertWarn: 1.75, alertGood: 5.15, alertInfo: 0.97, join: 2.73, rally: 1.89, mend: 1.98, haste: 1.35, bulwark: 3.21, dread: 1.87, curse: 2.26, magic: 1.47, sun: 4.89, clap: 3.04, frenzy: 0.65, hitBuilding: 0.69, stomp: 1.38, dieStone: 2.26, collapse: 1.26, start: 1.84, victory: 4.46, defeat: 5.49 };
+const seq = (a, inst, notes, t, step, o) => notes.forEach((m, i) => a.inst(inst, m, t + i * step, typeof o === 'function' ? o(i) : o));
+const ISFX = {
+  // interface and orders
+  ui: (a, t, pan, g) => a.inst('wood', 84, t, { g: .3 * g, pan, dur: .12 }),
+  select: (a, t, pan, g) => a.inst('pizz', 67, t, { g: .4 * g, pan, dur: .35 }),
+  selectHero: (a, t, pan, g) => { a.inst('horn', 55, t, { g: .3 * g, pan, dur: .7, rev: .3 }); a.inst('horn', 62, t + .06, { g: .25 * g, pan, dur: .7, rev: .3 }); },
+  selectBuilding: (a, t, pan, g) => { a.inst('wood', 67, t, { g: .35 * g, pan, dur: .15 }); a.inst('marimba', 55, t + .02, { g: .25 * g, pan, dur: .4 }); },
+  ack: (a, t, pan, g) => seq(a, 'pizz', [72, 76], t, .07, { g: .35 * g, pan, dur: .3 }),
+  ackAtk: (a, t, pan, g) => { a.inst('taiko', 45, t, { g: .45 * g, pan, dur: .35 }); a.inst('pizz', 55, t + .02, { g: .35 * g, pan, dur: .3 }); },
+  ackWork: (a, t, pan, g) => seq(a, 'marimba', [72, 76], t, .06, { g: .35 * g, pan, dur: .35 }),
+  error: (a, t, pan, g) => seq(a, 'tuba', [43, 41], t, .14, { g: .35 * g, dur: .25 }),
+  // gold and lumber
+  coins: (a, t, pan, g) => { for (let i = 0; i < 4; i++) a.inst('glock', 93 + Math.floor(Math.random() * 8), t + i * .045, { g: .18 * g, pan, dur: .35 }); },
+  depGold: (a, t, pan, g) => seq(a, 'glock', [91, 96], t, .05, { g: .16 * g, pan, dur: .3 }),
+  depWood: (a, t, pan, g) => a.inst('wood', 60, t, { g: .35 * g, pan, dur: .15 }),
+  chop: (a, t, pan, g) => a.inst('wood', 57, t, { g: .3 * g, pan, dur: .12 }),
+  hammer: (a, t, pan, g) => a.inst('wood', 72, t, { g: .22 * g, pan, dur: .1 }),
+  place: (a, t, pan, g) => seq(a, 'wood', [72, 72, 76], t, .17, { g: .35 * g, pan, dur: .15 }),
+  thump: (a, t, pan, g) => a.inst('taiko', 43, t, { g: .45 * g, pan, dur: .35 }),
+  // things finished and ready
+  done: (a, t, pan, g) => seq(a, 'harp', [76, 81, 88], t, .09, { g: .35 * g, pan, dur: .9, rev: .4 }),
+  ready: (a, t, pan, g) => seq(a, 'trumpet', [67, 74], t, .11, i => ({ g: .3 * g, pan, dur: i ? .45 : .2, rev: .25 })),
+  readyHero: (a, t, pan, g) => seq(a, 'horn', [62, 69, 74], t, .12, { g: .32 * g, pan, dur: .55, rev: .35 }),
+  lvl: (a, t, pan, g) => seq(a, 'harp', [72, 76, 79, 84], t, .1, i => ({ g: .38 * g, pan, dur: i === 3 ? 1.2 : .5, rev: .4 })),
+  upg: (a, t, pan, g) => { SFX.hitMetal(a, t, pan, g * 1.4); SFX.hitMetal(a, t + .18, pan, g * 1.2); ISFX.done(a, t + .35, pan, g); },
+  bounty: (a, t, pan, g) => ISFX.coins(a, t, pan, g * 1.2),
+  // alerts and chat
+  gong: (a, t, pan, g) => { a.inst('bells', 48, t, { g: .45 * g, dur: 2.6, rev: .7, rel: 1 }); a.inst('timpani', 36, t, { g: .45 * g, dur: 1.8, rel: .8 }); },
+  chat: (a, t, pan, g) => seq(a, 'kalimba', [84, 88], t, .08, { g: .3 * g, dur: .4 }),
+  alarm: (a, t, pan, g) => { for (let k = 0; k < 2; k++) seq(a, 'bells', [70, 65], t + k * .45, .21, { g: .3 * g, dur: .5, rel: .3 }); },
+  alertWarn: (a, t, pan, g) => seq(a, 'horn', [65, 62], t, .15, i => ({ g: .32 * g, dur: i ? .4 : .18, rev: .3 })),
+  alertGood: (a, t, pan, g) => seq(a, 'harp', [79, 84], t, .1, { g: .35 * g, dur: .6, rev: .4 }),
+  alertInfo: (a, t, pan, g) => a.inst('celesta', 83, t, { g: .3 * g, dur: .5, rev: .3 }),
+  join: (a, t, pan, g) => seq(a, 'kalimba', [79, 86], t, .1, { g: .3 * g, dur: .5, rev: .3 }),
+  // hero abilities
+  rally: (a, t, pan, g) => seq(a, 'trumpet', [62, 69, 74], t, .15, i => ({ g: .3 * g, pan, dur: .55 + i * .15, rev: .5 })),
+  mend: (a, t, pan, g) => seq(a, 'celesta', [79, 83, 86, 91, 95, 98], t, .06, { g: .22 * g, pan, dur: .7, rev: .6 }),
+  haste: (a, t, pan, g) => seq(a, 'flute', [76, 81, 86, 91], t, .05, i => ({ g: .25 * g, pan, dur: i === 3 ? .4 : .12, rev: .4 })),
+  bulwark: (a, t, pan, g) => { SFX.hitMetal(a, t, pan, g * 1.3); a.inst('bells', 57, t + .02, { g: .35 * g, pan, dur: 1.2, rev: .6, rel: .6 }); },
+  dread: (a, t, pan, g) => { a.inst('tuba', 38, t, { g: .4 * g, pan, dur: 1, rev: .5, rel: .5 }); a.inst('cello', 39, t, { g: .3 * g, pan, dur: 1, rel: .5 }); },
+  curse: (a, t, pan, g) => { a.inst('cello', 47, t, { g: .32 * g, pan, dur: .9, rev: .6, rel: .4 }); a.inst('cello', 46, t + .05, { g: .25 * g, pan, dur: .9, rel: .4 }); },
+  magic: (a, t, pan, g) => a.inst('celesta', 84 + Math.floor(Math.random() * 3), t, { g: .16 * g, pan, dur: .3, rev: .4 }),
+  sun: (a, t, pan, g) => { seq(a, 'celesta', [91, 96, 103], t, .05, { g: .22 * g, pan, dur: .7, rev: .6 }); a.inst('timpani', 40, t + .05, { g: .45 * g, pan, dur: .7 }); },
+  clap: (a, t, pan, g) => { a.inst('timpani', 36, t, { g: .5 * g, pan, dur: 1, rev: .5, rel: .5 }); a.inst('taiko', 36, t, { g: .5 * g, pan, dur: .6 }); },
+  frenzy: (a, t, pan, g) => seq(a, 'taiko', [43, 43, 48], t, .11, { g: .45 * g, pan, dur: .3 }),
+  // big impacts: drums under the synthesized crash
+  hitBuilding: (a, t, pan, g) => { a.inst('taiko', 45 + Math.floor(Math.random() * 3), t, { g: .35 * g, pan, dur: .3 }); a.noise(t, .06, { f: 420, q: 2, g: .08 * g, pan }); },
+  stomp: (a, t, pan, g) => a.inst('taiko', 36, t, { g: .45 * g, pan, dur: .35 }),
+  dieStone: (a, t, pan, g) => { a.inst('taiko', 31, t, { g: .45 * g, pan, dur: .5 }); a.noise(t, .4, { type: 'lowpass', f: 420, g: .15 * g, pan }); },
+  collapse: (a, t, pan, g) => { SFX.collapse(a, t, pan, g * .7); a.inst('timpani', 33, t, { g: .5 * g, pan, dur: 1.4, rev: .4, rel: .7 }); },
+  // start and end of a game
+  start: (a, t, pan, g) => { seq(a, 'horn', [57, 64, 69], t, .18, i => ({ g: .32 * g, dur: .5 + i * .2, rev: .5 })); a.inst('timpani', 33, t, { g: .5 * g, dur: .8 }); },
+  victory: (a, t, pan, g) => {
+    [[67, 0], [72, .18], [76, .36], [79, .54], [76, .9], [79, 1.05], [84, 1.25]].forEach(([m, d], i) => a.inst('trumpet', m, t + d, { g: .32 * g, dur: i === 6 ? 1.6 : .35, rev: .5, rel: i === 6 ? .6 : .1 }));
+    for (const d of [0, .54, 1.25]) a.inst('timpani', 36, t + d, { g: .5 * g, dur: .6 });
+  },
+  defeat: (a, t, pan, g) => { [57, 56, 53, 50].forEach((m, i) => a.inst('horn', m, t + [0, .45, .9, 1.4][i], { g: .32 * g, dur: i === 3 ? 2.2 : .5, rev: .6, rel: i === 3 ? 1 : .15 })); ISFX.gong(a, t + 1.4, 0, g * .8); },
 };
 
 // ---------- music ----------
