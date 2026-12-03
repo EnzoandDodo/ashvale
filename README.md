@@ -1,6 +1,6 @@
 # Ashvale — website edition (Phase 3)
 
-The same game as the claude.ai version, as a static website. The website plays against the computer and includes the map editor. When it is hosted on Cloudflare (see below), it also has online rooms: host a game, send friends the room code, and they join. Players can join as guests or sign in with Google so the lobby shows their name. Signed-in players also get the shared **map library** (publish maps from the editor, play other people's maps) and the **ranked ladder**.
+The same game as the claude.ai version, as a static website. The website plays against the computer and includes the map editor. When it is hosted on Cloudflare (see below), it also has online rooms: host a game, send friends the room code, and they join. Players can join as guests or sign in with Google so the lobby shows their name. Everyone can browse and play maps from the shared **map library**; signed-in players can also publish maps from the editor and play on the **ranked ladder**.
 
 In the map editor, **Object data** changes the numbers of any building, unit, hero, creep, research or ability for that map only (hit points, attack, costs, build time, ability mana and cooldown, …), and the **Select object** tool opens a placed start location, gold mine or camp to change its own settings (gold in a mine, camp difficulty). These are saved in the map code (format `A3`) and apply in every game on that map, online included.
 

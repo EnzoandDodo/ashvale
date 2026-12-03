@@ -1139,7 +1139,7 @@ function openSolo(pickIdx) {
       h('div', { class: 'row' }, h('label', { style: 'min-width:70px', text: tl('Difficulty') }), dRow), dNote,
       h('div', { class: 'row' }, h('label', { for: 'soloGold', style: 'min-width:70px', text: tl('Your start') }), sg, sl),
       h('label', { class: 'row', for: 'soloFog', style: 'color:var(--ink);font-size:16px' }, fog, tl('Fog of war')),
-      WEB && WEB.maps && me.id ? h('button', { text: tl('Pick from the map library'), onclick: () => { remember(); openLibrary((m, code) => {
+      WEB && WEB.maps ? h('button', { text: tl('Pick from the map library'), onclick: () => { remember(); openLibrary((m, code) => {
         // back to this window with the picked map selected; the game starts from Start
         soloLib = [{ name: m.name, code, libId: m.id }, ...soloLib.filter(x => x.libId !== m.id)].slice(0, 8); openSolo(0);
       }, () => openSolo(ms.value >= mapChoices().length ? ms.value - mapChoices().length : null)); } }) : '',
@@ -1160,7 +1160,7 @@ function startGame(mode, map, slots, mySlot, fog, ranked, opts = {}) {
   G = new Game(mode, map, slots, mySlot, fog, opts); $('#bAI').classList.remove('on'); $('#bAI').setAttribute('aria-pressed', 'false'); $('#tLock').classList.remove('on'); view.snapInt = mode === 'client' ? view.snapInt : 0.05; showSpeed(G); cardSig = ''; infoSig = ''; chatLog.replaceChildren(); $('#jobs').replaceChildren();
   G.diff = opts.diff ?? (slots.find(s => s.t === 'a') || {}).diff;
   G.ranked = !!ranked; G.sid = server ? server.sid : conn ? conn.sid : null;
-  if (map.libId && WEB && WEB.maps && mode !== 'client') WEB.maps.played(map.libId);
+  if (map.libId && WEB && WEB.maps && me.id && mode !== 'client') WEB.maps.played(map.libId);
   $('#tChat').style.display = mode === 'host' || mode === 'client' ? '' : 'none';
   view.quiet = false; musicFor(); audio.play('start', { force: true });
   showScreen('hud');
@@ -1190,7 +1190,8 @@ function renderWho() {
   $('#whoLine').textContent = tl(web ? (cfg && me.id ? 'Signed in with Google' : roomNS ? 'Playing as a guest' : 'Online play is not set up on this site yet')
     : me.id ? 'Signed in with your Claude account' : userNS ? 'Not signed in' : 'Offline · open on claude.ai to sign in');
   $('#bSignIn').hidden = !(cfg && !me.id); $('#bSignOut').hidden = !(cfg && me.id); $('#bLadder').hidden = !(cfg && me.id && WEB.ladder);
-  $('#ePublish').hidden = $('#eLib').hidden = !(cfg && me.id && WEB.maps);
+  // Anyone can browse and use library maps; publishing needs an account.
+  $('#ePublish').hidden = !(cfg && me.id && WEB.maps); $('#eLib').hidden = !(WEB && WEB.maps);
 }
 function renderNet() {
   const ok = !!roomNS;
