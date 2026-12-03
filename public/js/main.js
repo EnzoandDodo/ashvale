@@ -89,7 +89,7 @@ const PATHS = {
   demolish: '<path d="M3 21h18v1.6H3zM5 19.5V11l3-2.5 2 2 1.5-3.5L14 9l1.2-3.2L19 9v10.5h-3.6v-3.3l-1.7 1.3-1.6-2.6-1.8 2.1-1.4-1.7-1.6 1.4v2.8zM16.5 2.5l1.4 1.4-2 2-1.4-1.4zM20.5 5.5v2h-2.4v-2zM12 2h2v2.6h-2z"/>',
   mute: '<path d="M3 9h4l5-4v14l-5-4H3zm12.3.7 1.4-1.4 2.3 2.3 2.3-2.3 1.4 1.4-2.3 2.3 2.3 2.3-1.4 1.4-2.3-2.3-2.3 2.3-1.4-1.4 2.3-2.3z"/>',
 };
-const ICON_ALIAS = { wolves: 'paw', spearman: 'spearman', gatherer: 'worker', bonecraft: 'forge', warcamp: 'barracks', ashwolf: 'paw', spiritwolf: 'paw', hexer: 'seer', stonehide: 'rock', upw1: 'upw', upw2: 'upw', upa1: 'upa', upa2: 'upa' };
+const ICON_ALIAS = { wolves: 'paw', spearman: 'spearman', gatherer: 'worker', bonecraft: 'forge', warcamp: 'barracks', ashwolf: 'paw', spiritwolf: 'paw', hexer: 'seer', stonehide: 'rock', ...Object.fromEntries(['w', 'a', 'h'].flatMap(t => [1, 2, 3, 4, 5].map(n => ['up' + t + n, 'up' + t]))) };
 const icon = n => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${PATHS[ICON_ALIAS[n] || n] || PATHS.worker}</svg>`;
 const store = {
   get(k, d) { try { const v = localStorage.getItem('ashvale.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },

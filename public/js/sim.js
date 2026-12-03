@@ -1059,7 +1059,7 @@ class AI {
       if (enemyB.filter(e => e.k.role === 'tower').length >= 3) ratio = Math.max(0.25, ratio - 0.1);
     }
     for (const b of has(F.forge)) if (b.bp >= 1 && !b.q.length && P.g > (this.style === 'boom' ? 180 : 260)) {
-      const order = L >= 1 && eRanged > eMelee ? ['upa1', 'upw1', 'upa2', 'upw2'] : ['upw1', 'upa1', 'upw2', 'upa2'];
+      const order = [1, 2, 3, 4, 5].flatMap(n => (L >= 1 && eRanged > eMelee ? ['upa', 'upw'] : ['upw', 'upa']).map(t => t + n));
       // once there are a few healers, Healing research joins in after the first weapon and armor levels
       if (army.filter(e => e.k.role === 'healer').length >= 2) order.splice(2, 0, 'uph1', 'uph2'), order.push('uph3', 'uph4', 'uph5');
       const k = order.map(id => KI[id]).find(k => s.canResearch(P, k)); if (k) this.cmd({ k: 'r', b: b.id, kind: k.id });

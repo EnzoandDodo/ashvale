@@ -74,13 +74,16 @@ export const KINDS = [
   // Grove Mender: the Thornwild healer, a little weaker than the Spearthrower, heals like the Priest.
   { id: 'mender', role: 'healer', name: 'Grove Mender', u: 1, r: 0.37, hp: 280, armor: 0, spd: 2.6, dmg: 12, range: 4.5, cd: 1.8, proj: 1, cost: [145, 30], food: 2, bt: 18, sight: 8, xp: 30,
     heal: 25, hcd: 2.5, hrange: 5.5, desc: 'Heals the most hurt ally nearby every few seconds. Weak ranged attack.' },
+  // Weapons and Armor III-V (I and II are above): every research track goes up to level 5.
+  ...['w', 'a'].flatMap(t => [[250, 150, 50], [325, 200, 60], [400, 250, 70]].map(([g, l, bt], i) => ({ id: 'up' + t + (i + 3), research: t, lvl: i + 3,
+    name: (t === 'w' ? 'Weapons ' : 'Armor ') + ['III', 'IV', 'V'][i], cost: [g, l], bt, desc: t === 'w' ? '+2 more attack for your soldiers.' : '+2 more armor for your soldiers.' }))),
   // Healing research (5 levels, at the Forge / Bonecraft Hut): each level makes Priests and Grove Menders heal more and reach a little further.
   ...[[100, 50, 30], [150, 75, 35], [200, 100, 40], [250, 125, 45], [300, 150, 50]].map(([g, l, bt], i) => ({ id: 'uph' + (i + 1), research: 'h', lvl: i + 1, name: 'Healing ' + ['I', 'II', 'III', 'IV', 'V'][i], cost: [g, l], bt,
     desc: i ? '+6 more healing and +0.25 healing range for your healers.' : '+6 healing and +0.25 healing range for your healers.' })),
 ];
 export const KI = {};
 KINDS.forEach((k, i) => { k.i = i; KI[k.id] = k; });
-export const upgradable = k => k.role === 'melee' || k.role === 'ranged';
+export const upgradable = k => k.role === 'melee' || k.role === 'ranged' || k.role === 'healer'; // weapons and armor research reach every soldier type, healers included
 
 export const ABIL = {
   clap: { name: 'Stormclap', tgt: 'none', mana: 70, cd: 8, radius: 3.2, dmg: 70, per: 15, icon: 'clap', desc: 'Damages nearby enemies and slows them for 3 s.' },

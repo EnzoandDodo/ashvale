@@ -170,7 +170,7 @@ const ZH = {
   'Gatherer': '採集者', 'Brute': '蠻兵', 'Spearthrower': '擲矛手', 'Gold Mine': '金礦',
   'Warden': '守望騎士', 'Lumen Sage': '光明賢者', 'Bloodreaver': '嗜血劫掠者', 'Thornseer': '荊棘先知',
   'Ashwolf': '灰燼狼', 'Hollow Hexer': '空洞咒術師', 'Stonehide': '石膚巨獸', 'Spirit Wolf': '靈狼',
-  'Weapons I': '武器強化 I', 'Weapons II': '武器強化 II', 'Armor I': '護甲強化 I', 'Armor II': '護甲強化 II', 'Healing I': '治療強化 I', 'Healing II': '治療強化 II', 'Healing III': '治療強化 III', 'Healing IV': '治療強化 IV', 'Healing V': '治療強化 V',
+  'Weapons I': '武器強化 I', 'Weapons II': '武器強化 II', 'Armor I': '護甲強化 I', 'Armor II': '護甲強化 II', 'Weapons III': '武器強化 III', 'Weapons IV': '武器強化 IV', 'Weapons V': '武器強化 V', 'Armor III': '護甲強化 III', 'Armor IV': '護甲強化 IV', 'Armor V': '護甲強化 V', 'Healing I': '治療強化 I', 'Healing II': '治療強化 II', 'Healing III': '治療強化 III', 'Healing IV': '治療強化 IV', 'Healing V': '治療強化 V',
   '+6 healing and +0.25 healing range for your healers.': '治療兵種每次治療量 +6，治療距離 +0.25。', '+6 more healing and +0.25 healing range for your healers.': '治療兵種每次治療量再 +6，治療距離再 +0.25。', 'Heals {n}': '治療 {n}',
   'Trains workers. Workers drop gold and lumber here. +10 food.': '訓練工人。工人在此繳交黃金與木材。糧食上限 +10。',
   'Trains Footmen and Archers.': '訓練步兵與弓箭手。', 'Raises your food limit by 15.': '糧食上限 +15。', 'Shoots nearby enemies.': '射擊附近的敵人。',
