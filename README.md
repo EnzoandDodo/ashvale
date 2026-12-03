@@ -1,6 +1,6 @@
 # Ashvale — website edition (Phase 3)
 
-The same game as the claude.ai version, as a static website. The website plays against the computer and includes the map editor. When it is hosted on Cloudflare (see below), it also has online rooms: host a game, send friends the room code, and they join as guests. Sign-in is only available on claude.ai for now. The shared map library and the ranked ladder have been removed.
+The same game as the claude.ai version, as a static website. The website plays against the computer and includes the map editor. When it is hosted on Cloudflare (see below), it also has online rooms: host a game, send friends the room code, and they join. Players can join as guests or sign in with Google so the lobby shows their name. The shared map library and the ranked ladder have been removed.
 
 - **Music and sound effects**: an adaptive soundtrack per faction and a sound for every game event, generated in the browser (no audio files).
 - **Immersive 3D (Three.js, WebGPU with WebGL 2 fallback)**: drifting cloud shadows, sun shafts, swaying grass and trees, a forest beyond the map edge, glowing windows, crystals and staffs, chimney smoke and burning buildings. Attacks carry light: glowing bolts with trails that light the ground, weapon trails, hit sparks and spell flashes. Turn off *Glow and light effects* in Settings on slower tablets.
@@ -14,7 +14,9 @@ The same game as the claude.ai version, as a static website. The website plays a
 public/                 the website (static files, no build step)
   index.html
   js/                   game code (i18n.js holds the translations, cfroom.js the Cloudflare room client)
-worker/index.js         Cloudflare Worker: serves public/ and runs one Durable Object per online room
+worker/index.js         Cloudflare Worker: serves public/ and routes /api/
+worker/room.js          one Durable Object per online room
+worker/auth.js          Google sign-in; users and sessions in D1
 wrangler.jsonc          Cloudflare settings
 ```
 
@@ -45,6 +47,18 @@ The site appears at `https://<owner>.github.io/<repo>/`. GitHub Pages on a priva
 - **Automatic on every push**: in the Cloudflare dashboard open **Workers & Pages → Create → Import a repository**, choose this repository, and keep the deploy command `npx wrangler deploy`. Every push to `main` then redeploys.
 
 Try it locally with `npx wrangler dev` (opens <http://localhost:8787>). GitHub Pages and Cloudflare can run side by side; on GitHub Pages the online buttons stay off because there is no room server there.
+
+### Google sign-in (optional)
+
+Without this the site works with guests only. To turn it on:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project, then open [Google Auth Platform](https://console.cloud.google.com/auth/overview). Choose **External** and fill in the app name and support email. Either add players under **Audience → Test users** (up to 100, no further setup), or publish the app: that needs the **Branding** page complete, with the home page `https://ashvale.<your-subdomain>.workers.dev/`, the privacy policy `https://ashvale.<your-subdomain>.workers.dev/privacy` (`public/privacy.html`) and the authorized domain `<your-subdomain>.workers.dev`.
+2. Open **Credentials → Create credentials → OAuth client ID**, type **Web application**. Under **Authorized redirect URIs** add `https://ashvale.<your-subdomain>.workers.dev/api/auth/callback` (and the same path on any custom domain).
+3. In the Cloudflare dashboard open **Workers & Pages → ashvale → Settings → Variables and Secrets** and add two variables of type **Secret**: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Never put them in `wrangler.jsonc` or commit them.
+
+The D1 database `ashvale` is created automatically on the first deploy and the Worker creates its tables on first use. It stores each player's Google display name and picture URL, an opaque user id, and sign-in sessions. No email address is requested or stored.
+
+For local testing, put fake values in a `.dev.vars` file (git-ignored) and run `npx wrangler dev`.
 
 Room rules enforced by the server: at most 12 people per room, messages up to 64 KB, 150 messages per second per person, only one host per room code (another player can take over only after the host leaves), and connections that stop pinging for 30 seconds are dropped.
 
