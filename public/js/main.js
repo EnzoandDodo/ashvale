@@ -90,7 +90,10 @@ const store = {
   set(k, v) { try { localStorage.setItem('ashvale.' + k, JSON.stringify(v)); return true; } catch { return false; } },
 };
 const settings = Object.assign({ shadows: true, bloom: true, ui: 'auto', edge: true, scale: 1, nick: '', pick: 'random', fog: true, music: 0.5, sfx: 0.8, muted: false,
-  diff: 1, sg: 500, sl: 200, keys: {}, fof: true, jobs: 'all', voice: 'all', voiceVol: 1, fightMove: true, autoWork: true, autoArmy: true, autoHelp: true }, store.get('settings', {}));
+  diff: 1, sg: 500, sl: 200, keys: {}, fof: true, jobs: 'all', voice: 'all', voiceVol: 1, fightMove: true, autoWork: true, autoArmy: true, autoHelp: true, webgl: false }, store.get('settings', {}));
+// Which renderer the game asks for: WebGL 2 when compatibility mode is on (or ?gl=1 is in the address), else WebGPU with automatic fallback.
+const forceWebGL = () => !!settings.webgl || /[?&]gl=1/.test(location.search);
+const gpuText = () => tl(view.backend === 'WebGPU' ? 'Rendering with WebGPU' : forceWebGL() ? 'Compatibility mode: rendering with WebGL 2' : 'WebGPU unavailable here, using WebGL 2');
 if (!settings.keys || typeof settings.keys !== 'object') settings.keys = {};
 
 // ---------- keyboard shortcuts ----------
@@ -950,7 +953,9 @@ function openSettings(tab) {
     panes.display.append(tog('fof', 'Friend-or-foe colours: you blue, allies teal, enemies red'),
       sel('jobs', 'Job markers on my units', [['all', 'All units'], ['some', 'Only idle and fighting units'], ['off', 'Off']]),
       h('div', { class: 'legend' }, ...[[JOB.fight, 'Fighting'], [JOB.gold, 'Mining gold'], [JOB.lumber, 'Chopping lumber'], [JOB.build, 'Constructing'], [JOB.move, 'Moving'], [JOB.idle, 'Idle']].map(([j, t]) => h('span', {}, h('i', { style: `background:${JOB_COL[j]}` }), tl(t)))),
-      tog('shadows', 'Shadows'), tog('bloom', 'Glow and light effects'), sel('scale', 'Resolution', [['1', '100%'], ['0.75', '75%'], ['0.5', '50%']]));
+      tog('shadows', 'Shadows'), tog('bloom', 'Glow and light effects'), sel('scale', 'Resolution', [['1', '100%'], ['0.75', '75%'], ['0.5', '50%']]),
+      tog('webgl', 'Compatibility mode (use WebGL)'),
+      h('p', { class: 'note', text: `${tl('Turn this on if the picture flickers, breaks up or the game crashes. It takes effect after the page reloads.')} ${gpuText()}` }));
     panes.sound.append(slider('music', 'Music', v => audio.set({ vol: { music: v } })), slider('sfx', 'Sound effects', v => { audio.set({ vol: { sfx: v } }); audio.play('select'); }), tog('muted', 'Mute all sound'),
       sel('voice', 'Voice announcements', [['all', 'Every event'], ['important', 'Only important events'], ['off', 'Off']]), slider('voiceVol', 'Voice volume'),
       h('button', { text: tl('Test voice'), onclick: () => { const v = settings.voice, vv = settings.voiceVol; settings.voice = 'all'; settings.voiceVol = $('#set-voiceVol').value / 100; alerts.say(tl('Your base is under attack!'), 3); settings.voice = v; settings.voiceVol = vv; } }),
@@ -997,7 +1002,10 @@ function openSettings(tab) {
         settings.music = $('#set-music').value / 100; settings.sfx = $('#set-sfx').value / 100; settings.muted = $('#set-muted').checked; applySound();
         settings.scale = +$('#set-scale').value; settings.ui = $('#set-ui').value; settings.nick = nick.value.replace(/[\u0000-\u001f]/g, '').slice(0, 20);
         settings.keys = Object.fromEntries(Object.entries(kb).filter(([k, v]) => ACT[k] && v !== ACT[k].def));
-        store.set('settings', settings); view.setQuality({ shadows: settings.shadows, bloom: settings.bloom, scale: settings.scale });
+        const glChanged = $('#set-webgl').checked !== !!settings.webgl; settings.webgl = $('#set-webgl').checked;
+        store.set('settings', settings);
+        // Switching renderers needs a fresh page. Reload now from the menus; during a game or in the editor, wait so nothing is lost.
+        if (glChanged) { if ((!G || G.mode === 'attract') && !ED && !server && !conn) { closeModal(); location.reload(); return; } toast(tl('Compatibility mode takes effect the next time the game is opened.')); } view.setQuality({ shadows: settings.shadows, bloom: settings.bloom, scale: settings.scale });
         view.fof = settings.fof; view.jobs = settings.jobs; cardSig = ''; toolTitles();
         document.body.classList.toggle('tablet', isTouchUI()); renderWho(); closeModal();
       } })));
@@ -1143,7 +1151,7 @@ $('#langSel').onchange = e => changeLang(e.target.value);
 function changeLang(code) {
   settings.lang = setLang(code); store.set('settings', settings);
   applyStatic(); renderWho(); renderNet(); applySound();
-  if (view.backend) $('#gpu').textContent = tl(view.backend === 'WebGPU' ? 'Rendering with WebGPU' : 'WebGPU unavailable here, using WebGL 2');
+  if (view.backend) $('#gpu').textContent = gpuText();
   $('#chatTo').textContent = tl(chatTeam ? 'Team' : 'All');
   cardSig = ''; infoSig = ''; $('#jobs').replaceChildren(); toolTitles(); if (G) { G.hudT = 0; G.plT = 0; if (G.target) G.setTarget(G.target); }
   if ($('#lobby').classList.contains('on')) renderLobby();
@@ -1507,9 +1515,9 @@ function loop(t) {
   requestAnimationFrame(loop);
 }
 async function boot() {
-  try { await view.init({ shadows: settings.shadows, bloom: settings.bloom, scale: settings.scale, forceWebGL: /[?&]gl=1/.test(location.search) }); }
+  try { await view.init({ shadows: settings.shadows, bloom: settings.bloom, scale: settings.scale, forceWebGL: forceWebGL() }); }
   catch (e) { console.error(e); $('#boot').textContent = tl('This browser cannot start WebGPU or WebGL 2. Try a recent Chrome, Edge or Safari.'); return; }
-  $('#gpu').textContent = tl(view.backend === 'WebGPU' ? 'Rendering with WebGPU' : 'WebGPU unavailable here, using WebGL 2');
+  $('#gpu').textContent = gpuText();
   startAttract(); showScreen('title'); renderNet(); renderWho();
   applySound();
   $('#boot').remove();
