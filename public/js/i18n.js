@@ -99,7 +99,7 @@ const ZH = {
   '{name} unlocks at hero level {n}': '{name}在英雄等級 {n} 解鎖', '{name} is recharging': '{name}冷卻中',
   'Attack: choose a target or spot': '攻擊：選擇目標或地點', 'Move: choose a destination': '移動：選擇目的地', 'Gather: choose a gold mine or tree': '採集：選擇金礦或樹木',
   'Rally: choose a point': '集結：選擇地點', '{name}: choose a spot': '{name}：選擇施放地點',
-  'Place {name} (Shift to place more)': '放置{name}（按住 Shift 可連續放置）', 'Place {name} — tap to position, tap again to build': '放置{name} — 點一下定位，再點一次建造',
+  'Place {name} (Shift to place more)': '放置{name}（按住 Shift 可連續放置）', 'Place {name}: touch to see where it goes, lift your finger to build': '放置{name}：按住畫面會顯示所佔範圍，手指放開就在那裡建造',
 
   // ---- errors and events ----
   "Can't build there": '無法在此建造', 'Not enough gold': '黃金不足', 'Not enough lumber': '木材不足', 'Not enough food. Build a Farm.': '糧食不足，請建造糧食建築。',
@@ -264,4 +264,13 @@ const ZH = {
   'Move (soldiers fight on the way), attack, gather, set rally': '移動（士兵會攻擊沿途敵人）、攻擊、採集、設定集結點',
   'Attack-move · move without fighting': '攻擊移動 · 不戰鬥移動', 'Select hero · center on selection': '選取英雄 · 畫面移到選取單位',
   'Select army · next idle worker · idle soldiers': '選取軍隊 · 下一個閒置工人 · 閒置士兵', 'Every key can be changed in Settings → Keyboard.': '所有按鍵都可以在「設定 → 鍵盤」中更改。',
+  'Edit': '編輯', 'Select object': '選取物件', 'Object data': '物件參數', 'Object': '物件', 'Units': '單位', 'Heroes': '英雄', 'Research': '研究', 'Abilities': '技能',
+  'Hit points': '生命值', 'Mana': '魔力', 'Armor': '護甲', 'Attack damage': '攻擊力', 'Attack range': '攻擊距離', 'Seconds between attacks': '攻擊間隔（秒）', 'Move speed': '移動速度',
+  'Sight range': '視野', 'Gold cost': '黃金花費', 'Lumber cost': '木材花費', 'Build or train time (s)': '建造／訓練時間（秒）', 'Research time (s)': '研究時間（秒）', 'Experience': '經驗值',
+  'Gold bounty': '擊殺賞金', 'Food used': '佔用人口', 'Food provided': '提供人口', 'Mana cost': '魔力消耗', 'Cooldown (s)': '冷卻時間（秒）', 'Damage': '傷害', 'Healing': '治療量',
+  'Extra per hero level': '英雄每升一級增加', 'Area radius': '範圍半徑', 'Cast range': '施法距離', 'Duration (s)': '持續時間（秒）', 'Back to default': '恢復預設值', 'Default {n}': '預設 {n}',
+  'Changes apply to this map only, in every game played on it. Descriptions in the game keep the default numbers.': '修改只套用在這張地圖，用這張地圖玩的每場遊戲都會生效。遊戲中的說明文字仍顯示預設數值。',
+  'Reset this object': '這個物件恢復預設', 'Done': '完成', 'Monster camp': '怪物營地', 'Start location {n}': '出生點 {n}', 'Position {x}, {y}': '位置 {x}, {y}',
+  'Gold in this mine': '這座金礦的黃金存量', 'Monsters: {list}': '怪物：{list}', ', ': '、', '{slot} starts here with a town hall, workers and a hero.': '{slot}從這裡開始，有主城、工人和英雄。',
+  'Edit object data': '編輯物件參數', 'Tap a start location, gold mine or monster camp': '請點選出生點、金礦或怪物營地',
 };

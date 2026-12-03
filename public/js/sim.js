@@ -1,5 +1,5 @@
 // Authoritative game simulation. Runs only on the host (listen server) or offline.
-import { KINDS, KI, TILES, footprint, HERO_XP, HERO_MAX, VET_XP, canRank, maxHpOf, heroMaxHp, heroMaxMana, heroDmg, FACTIONS, ABIL, CAMPS, CREEP, NEUTRAL, heroFac, upgradable, DIFFS, BUFF, JOB } from './data.js';
+import { KINDS, KI, TILES, footprint, HERO_XP, HERO_MAX, VET_XP, canRank, maxHpOf, heroMaxHp, heroMaxMana, heroDmg, FACTIONS, ABIL, CAMPS, CREEP, NEUTRAL, heroFac, upgradable, DIFFS, BUFF, JOB, mineGold } from './data.js';
 
 export const TICK = 0.05;
 // How far idle or marching soldiers notice enemies (creeps use their own, shorter range).
@@ -54,7 +54,7 @@ export class Sim {
         D, inc: ai ? D.inc : 1, spd: ai ? D.spd : 1 };
     });
     if (opts.empty) return;
-    for (const [x, y] of map.mines) { const e = this.placeBuilding('mine', NEUTRAL, x, y, true); if (e) e.gold = 6000; }
+    for (const a of map.mines) { const e = this.placeBuilding('mine', NEUTRAL, a[0], a[1], true); if (e) e.gold = mineGold(a); }
     (map.camps || []).forEach(([x, y, lvl], ci) => {
       (CAMPS[lvl] || CAMPS[1]).forEach((kid, j) => {
         const a = j / 3 * 6.283, px = x + .5 + Math.cos(a) * 0.9, pz = y + .5 + Math.sin(a) * 0.9;

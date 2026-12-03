@@ -166,6 +166,16 @@ body.tablet .cmd svg{width:30px;height:30px}
 #ehint{position:fixed;left:220px;bottom:12px;padding:8px 12px;font-size:14px;color:var(--mut)}
 @media(max-width:640px){#epal{width:150px}#ehint{display:none}}
 #eTool,#eMore{display:none}
+#eData{min-height:38px;flex:none}
+.odf{display:flex;flex-direction:column;gap:4px;max-height:46vh;overflow:auto;padding-right:4px}
+.odrow{display:grid;grid-template-columns:minmax(0,1fr) 96px 92px 34px;gap:6px;align-items:center;font-size:15px;padding:2px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.odrow input{width:100%;min-height:36px}
+.odrow.mod>span:first-child{color:var(--gold)}
+.oddef{font-size:13px}
+.odr{min-height:32px;padding:0}
+#odObj{width:100%}
+button.danger{border-color:#b04a3a;color:#ffb3a3}
+@media(max-width:640px){.odrow{grid-template-columns:minmax(0,1fr) 84px 34px;font-size:14px}.odrow .oddef{display:none}.odf{max-height:50vh}}
 /* Phones: the tool palette folds behind one button that shows the current tool and closes again after a
    pick; the less used file buttons fold behind ⋯. */
 @media(max-width:640px),(max-height:520px){
