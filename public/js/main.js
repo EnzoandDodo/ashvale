@@ -1093,7 +1093,7 @@ function renderWho() {
   if (me.avatar && /^(https:|data:|\/)/.test(me.avatar)) { img.src = me.avatar; img.style.display = ''; } else img.style.display = 'none';
   const web = PLATFORM === 'web', cfg = web && WEB && WEB.configured;
   $('#whoName').textContent = settings.nick.trim() || me.name || tl(me.id ? 'Signed in' : web ? 'Not signed in' : 'Guest');
-  $('#whoLine').textContent = tl(web ? (!cfg ? 'Online play is not set up on this site yet' : me.id ? 'Signed in with Google' : 'Sign in with Google to play online')
+  $('#whoLine').textContent = tl(web ? (!cfg ? (roomNS ? 'Playing as a guest' : 'Online play is not set up on this site yet') : me.id ? 'Signed in with Google' : 'Sign in with Google to play online')
     : me.id ? 'Signed in with your Claude account' : userNS ? 'Not signed in' : 'Offline · open on claude.ai to sign in');
   $('#bSignIn').hidden = !(cfg && !me.id); $('#bSignOut').hidden = !(cfg && me.id); $('#bLadder').hidden = !(cfg && me.id);
   $('#ePublish').hidden = $('#eLib').hidden = !(cfg && me.id);
@@ -1102,7 +1102,7 @@ function renderNet() {
   const ok = !!roomNS;
   $('#bHost').disabled = !ok; $('#bJoin').disabled = !ok; $('#joinCode').disabled = !ok;
   $('#netNote').textContent = tl(PLATFORM === 'web'
-    ? (ok ? 'Host a game and send friends the room code. They sign in on this site and join.' : WEB && WEB.configured ? 'Sign in to host or join online games. Playing the computer and the editor work without signing in.' : 'Online play is not available on the website version yet.')
+    ? (ok ? (WEB && WEB.configured ? 'Host a game and send friends the room code. They sign in on this site and join.' : 'Host a game and send friends the room code. They open this site and join.') : WEB && WEB.configured ? 'Sign in to host or join online games. Playing the computer and the editor work without signing in.' : 'Online play is not available on the website version yet.')
     : ok ? 'Share this page with friends (Contributor access), host a game, then send them the room code.' : 'Online play needs this page open on claude.ai while signed in. You can still play against the computer.');
 }
 $('#bSignIn').onclick = () => WEB && WEB.signIn().catch(e => toast(tl('Sign-in failed') + (e && e.code ? ` (${e.code})` : '')));
@@ -1328,7 +1328,7 @@ function renderLobby() {
   $('#lDiff').value = String(host ? server.diff : validDiff(L.diff)); $('#lGold').value = String(host ? server.sg : validGold(L.sg)); $('#lWood').value = String(host ? server.sl : validLumber(L.sl));
   for (const id of ['#lDiff', '#lGold', '#lWood']) $(id).disabled = !host;
   $('#lDiffNote').textContent = tl(DIFFS[host ? server.diff : validDiff(L.diff)].desc);
-  $('#lRankedRow').hidden = PLATFORM !== 'web'; $('#lRanked').checked = host ? server.ranked : !!L.ranked; $('#lRanked').disabled = !host;
+  $('#lRankedRow').hidden = !(WEB && WEB.ladder); $('#lRanked').checked = host ? server.ranked : !!L.ranked; $('#lRanked').disabled = !host;
   $('#lLib').hidden = !(host && WEB && WEB.maps && roomNS);
   const teams = new Set(L.slots.filter((s, i) => (s.t === 'h' || s.t === 'a') && i < (L.max || 4)).map(s => s.team));
   $('#bStart').disabled = teams.size < 2 || (host && server.ranked && !!rankedProblem());
@@ -1521,6 +1521,8 @@ async function boot() {
     PLATFORM = 'web';
     WEB = { configured: false };
     renderWho(); renderNet();
+    // On Cloudflare (worker/index.js) the site also serves online rooms; on plain static hosting it doesn't.
+    import('./cfroom.js').then(async m => { if (await m.available()) { roomNS = m.room; renderWho(); renderNet(); } }).catch(e => console.warn('online rooms unavailable', e));
     if (WEB.configured) {
       userNS = WEB.user;
       WEB.onIssue(() => toast(tl('Could not connect directly to a player. Their network may need a TURN server (see README).')));

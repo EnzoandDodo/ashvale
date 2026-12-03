@@ -1,6 +1,6 @@
 # Ashvale — website edition (Phase 3)
 
-The same game as the claude.ai version, as a static website. The website plays against the computer and includes the map editor. Online play and sign-in are only available on claude.ai for now. The shared map library and the ranked ladder have been removed.
+The same game as the claude.ai version, as a static website. The website plays against the computer and includes the map editor. When it is hosted on Cloudflare (see below), it also has online rooms: host a game, send friends the room code, and they join as guests. Sign-in is only available on claude.ai for now. The shared map library and the ranked ladder have been removed.
 
 - **Music and sound effects**: an adaptive soundtrack per faction and a sound for every game event, generated in the browser (no audio files).
 - **Immersive 3D (Three.js, WebGPU with WebGL 2 fallback)**: drifting cloud shadows, sun shafts, swaying grass and trees, a forest beyond the map edge, glowing windows, crystals and staffs, chimney smoke and burning buildings. Attacks carry light: glowing bolts with trails that light the ground, weapon trails, hit sparks and spell flashes. Turn off *Glow and light effects* in Settings on slower tablets.
@@ -13,7 +13,9 @@ The same game as the claude.ai version, as a static website. The website plays a
 ```
 public/                 the website (static files, no build step)
   index.html
-  js/                   game code (i18n.js holds the translations)
+  js/                   game code (i18n.js holds the translations, cfroom.js the Cloudflare room client)
+worker/index.js         Cloudflare Worker: serves public/ and runs one Durable Object per online room
+wrangler.jsonc          Cloudflare settings
 ```
 
 ## Run it
@@ -37,12 +39,14 @@ The site appears at `https://<owner>.github.io/<repo>/`. GitHub Pages on a priva
 
 ### Cloudflare
 
-`wrangler.jsonc` serves `public/` as a Cloudflare Worker with static assets (no server code yet). Pick one:
+`wrangler.jsonc` serves `public/` and the online rooms from one Cloudflare Worker. Each room is a Durable Object that relays messages between players over WebSocket, so it works on school, office and mobile networks without a TURN server. Pick one:
 
 - **From your computer**: `npx wrangler login`, then `npx wrangler deploy`. The site appears at `https://ashvale.<your-subdomain>.workers.dev`.
 - **Automatic on every push**: in the Cloudflare dashboard open **Workers & Pages → Create → Import a repository**, choose this repository, and keep the deploy command `npx wrangler deploy`. Every push to `main` then redeploys.
 
-Try it locally with `npx wrangler dev` (opens <http://localhost:8787>). GitHub Pages and Cloudflare can run side by side.
+Try it locally with `npx wrangler dev` (opens <http://localhost:8787>). GitHub Pages and Cloudflare can run side by side; on GitHub Pages the online buttons stay off because there is no room server there.
+
+Room rules enforced by the server: at most 12 people per room, messages up to 64 KB, 150 messages per second per person, only one host per room code (another player can take over only after the host leaves), and connections that stop pinging for 30 seconds are dropped.
 
 ## Good to know
 
