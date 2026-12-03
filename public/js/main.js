@@ -1588,7 +1588,8 @@ const KF_LABEL = { hp: 'Hit points', mana: 'Mana', armor: 'Armor', dmg: 'Attack 
 const AF_LABEL = { mana: 'Mana cost', cd: 'Cooldown (s)', dmg: 'Damage', heal: 'Healing', per: 'Extra per hero level', radius: 'Area radius', range: 'Cast range', dur: 'Duration (s)' };
 const facName = id => { const f = FACTIONS.find(f => [...f.build, f.worker, f.melee, f.ranged, ...f.heroes].includes(id)); return f ? tl(f.name) : ''; };
 const catOf = id => ABIL[id] ? 'abil' : (OD_CATS.find(([, , list]) => list().some(k => k.id === id)) || ['bld'])[0];
-function openObjectData(start) {
+// back: reopen the window this one was opened from (Done returns there instead of closing).
+function openObjectData(start, back) {
   if (!ED) return;
   const r = ED.map.rules = cleanRules(ED.map.rules);
   let cat = start ? catOf(start) : 'bld', cur = start || null;
@@ -1629,7 +1630,7 @@ function openObjectData(start) {
     b.append(h('h2', { text: tl('Object data') }), h('p', { class: 'note', text: tl('Changes apply to this map only, in every game played on it. Descriptions in the game keep the default numbers.') }), bar, pick, form,
       h('div', { class: 'row', style: 'justify-content:space-between' },
         h('button', { text: tl('Reset this object'), onclick: () => { delete (cat === 'abil' ? r.a : r.k)[cur]; ED.save(true); draw(); } }),
-        h('button', { class: 'primary', text: tl('Done'), onclick: closeModal })));
+        h('button', { class: 'primary', text: tl('Done'), onclick: () => back ? back() : closeModal() })));
     draw();
   });
 }
@@ -1657,7 +1658,7 @@ function openObjectProps(o) {
     }
     b.append(h('div', { class: 'row', style: 'justify-content:space-between' },
       h('button', { class: 'danger', text: tl('Delete'), onclick: () => { (o.t === 'mine' ? m.mines : o.t === 'camp' ? m.camps : m.starts).splice(o.i, 1); done(); closeModal(); } }),
-      h('button', { text: tl('Edit object data'), onclick: () => openObjectData(dataId) }),
+      h('button', { text: tl('Edit object data'), onclick: () => openObjectData(dataId, () => openObjectProps(o)) }),
       h('button', { class: 'primary', text: tl('Done'), onclick: closeModal })));
   });
 }
