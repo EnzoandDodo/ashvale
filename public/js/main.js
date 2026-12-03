@@ -63,6 +63,7 @@ const PATHS = {
   rock: '<path d="M3 18 7 8l5-4 5 3 4 11z"/>',
   rally2: '<path d="M3 10h3l9-6v16l-9-6H3zm14-1h4v2h-4zm0 4h4v2h-4z"/>',
   mend: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
+  renew: '<path d="M20 3c0 9-5 14-12 14l-3 4-1.5-1 3-4C5 9 11 4 20 3zm-4 4c-4 1-7 4-8 8 3-2 5-4 8-8z"/>',
   sun: '<circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v4h-2zm0 18h2v4h-2zM1 11h4v2H1zm18 0h4v2h-4zM4.2 5.6l1.4-1.4 2.8 2.8-1.4 1.4zm11.4 11.4 1.4-1.4 2.8 2.8-1.4 1.4zM4.2 18.4l2.8-2.8 1.4 1.4-2.8 2.8zM15.6 7l2.8-2.8 1.4 1.4L17 8.4z"/>',
   whirl: '<path d="M12 3a9 9 0 1 1-9 9h2.5A6.5 6.5 0 1 0 12 5.5 4 4 0 1 0 16 9.5h2.5A6.5 6.5 0 1 1 12 3z"/>',
   frenzy: '<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 1.5-4.5 3-6 0 2 1 3 2 3 0-3-.5-6 1-9z"/>',
@@ -110,6 +111,7 @@ const ACTIONS = [
   ['ab0', 'Hero abilities', 'Hero ability 1', 'KeyQ', 'unit'],
   ['ab1', 'Hero abilities', 'Hero ability 2 (buff or debuff)', 'KeyW', 'unit'],
   ['ab2', 'Hero abilities', 'Hero ability 3', 'KeyE', 'unit'],
+  ['ab3', 'Hero abilities', 'Hero ability 4 (Thornseer)', 'KeyR', 'unit'],
   ['b_hall', 'Build menu', 'Town Hall / Great Lodge', 'KeyQ', 'build'],
   ['b_barracks', 'Build menu', 'Barracks / War Camp', 'KeyW', 'build'],
   ['b_farm', 'Build menu', 'Farm / Burrow', 'KeyE', 'build'],
@@ -416,9 +418,9 @@ class Game {
       }
       const hero = units.find(e => KINDS[e.k].hero);
       if (hero) {
-        const hk = KINDS[hero.k], hs = (this.snap && this.snap.hs[hero.id]) || [0, 1, 0, 0, 0, 0, 0, 0];
+        const hk = KINDS[hero.k], hs = (this.snap && this.snap.hs[hero.id]) || [0, 1, 0, 0, 0, 0, 0, 0, 0];
         hk.abil.forEach((id, i) => {
-          const A = ABIL[id], cd = (hs[[2, 5, 7][i]] || 0) / 10, locked = hs[1] < (A.lvl || 1), L = hs[1];
+          const A = ABIL[id], cd = (hs[[2, 5, 7, 8][i]] || 0) / 10, locked = hs[1] < (A.lvl || 1), L = hs[1];
           const extra = A.dmg ? ' ' + tl('Damage {n}.', { n: A.dmg + A.per * (L - 1) }) : A.heal ? ' ' + tl('Heals {n}.', { n: A.heal + A.per * (L - 1) }) : '';
           B[8 + i] = { aid: 'ab' + i, icon: A.icon, name: tl(A.name), desc: `${tl(A.desc)}${extra} ${tl('{mana} mana, {cd} s cooldown.', { mana: A.mana, cd: A.cd })}${locked ? ' ' + tl('Unlocks at hero level {n}.', { n: A.lvl }) : ''}`,
             dis: locked || hs[0] < A.mana || cd > 0, cdFrac: locked ? 1 : Math.min(1, cd / A.cd),
@@ -1067,7 +1069,7 @@ function openHelp() {
       h('p', { text: tl('Rings under your units show what they are doing: orange fighting, gold mining, green chopping, purple building, blue moving, flashing white idle. Enemies have red rings and red health bars. Alerts appear at the top; click one, or press {key}, to look.', { key: K('alert') }) }));
     const kv = (rows) => { const d = h('div', { class: 'kv' }); for (const [k, v] of rows) d.append(h('b', { text: k }), h('span', { text: tl(v) })); return d; };
     b.append(h('h3', { text: tl('Desktop') }), kv([[tl('Left click / drag'), 'Select, box select'], [tl('Shift + click'), 'Add or remove from selection'], [tl('Double-click'), 'Select all of that type on screen'],
-      [tl('Right click'), 'Move (soldiers fight on the way), attack, gather, set rally'], [`${K('attack')} · ${K('move')}`, 'Attack-move · move without fighting'], [`${K('ab0')} / ${K('ab1')} / ${K('ab2')}`, 'Hero abilities'],
+      [tl('Right click'), 'Move (soldiers fight on the way), attack, gather, set rally'], [`${K('attack')} · ${K('move')}`, 'Attack-move · move without fighting'], [`${K('ab0')} / ${K('ab1')} / ${K('ab2')} / ${K('ab3')}`, 'Hero abilities'],
       [K('alert'), 'Jump to last alert'], [`${K('hero')} · ${K('center')}`, 'Select hero · center on selection'], [`${K('army')} · ${K('idlew')} · ${K('idlea')}`, 'Select army · next idle worker · idle soldiers'],
       [`Ctrl+1–9, 1–9`, 'Control groups'], [tl('Arrows / screen edge'), 'Scroll'], [tl('Wheel'), 'Zoom'], [K('bars'), 'Show all health bars'], [K('chat'), 'Chat (online games)']]),
       h('p', { class: 'note', text: tl('Every key can be changed in Settings → Keyboard.') }),

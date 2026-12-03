@@ -56,7 +56,7 @@ export const KINDS = [
   { id: 'warden', role: 'hero', hero: 1, name: 'Warden', u: 1, r: 0.5, hp: 820, mana: 240, armor: 4, spd: 2.9, dmg: 30, range: 0.5, cd: 1.5, food: 0, sight: 10, xp: 100, abil: ['clap', 'bulwark', 'rally'], desc: 'Armored champion of the Crown.' },
   { id: 'sage', role: 'hero', hero: 1, name: 'Lumen Sage', u: 1, r: 0.45, hp: 660, mana: 320, armor: 2, spd: 2.9, dmg: 25, range: 5.5, cd: 1.6, proj: 1, food: 0, sight: 10, xp: 100, abil: ['mend', 'haste', 'sunburst'], desc: 'Healer and caster of the Crown.' },
   { id: 'reaver', role: 'hero', hero: 1, name: 'Bloodreaver', u: 1, r: 0.5, hp: 780, mana: 220, armor: 3, spd: 3.1, dmg: 32, range: 0.5, cd: 1.35, food: 0, sight: 10, xp: 100, abil: ['whirl', 'dread', 'frenzy'], desc: 'Axe-wielding warlord of the clans.' },
-  { id: 'seer', role: 'hero', hero: 1, name: 'Thornseer', u: 1, r: 0.45, hp: 640, mana: 320, armor: 2, spd: 2.9, dmg: 24, range: 5.5, cd: 1.6, proj: 1, food: 0, sight: 10, xp: 100, abil: ['snare', 'curse', 'wolves'], desc: 'Shaman who commands brambles and spirits.' },
+  { id: 'seer', role: 'hero', hero: 1, name: 'Thornseer', u: 1, r: 0.45, hp: 640, mana: 320, armor: 2, spd: 2.9, dmg: 24, range: 5.5, cd: 1.6, proj: 1, food: 0, sight: 10, xp: 100, abil: ['snare', 'curse', 'wolves', 'renew'], desc: 'Shaman who commands brambles and spirits.' },
   // ---- creeps and summons ----
   { id: 'ashwolf', role: 'creep', creep: 1, name: 'Ashwolf', u: 1, r: 0.4, hp: 300, armor: 1, spd: 3.2, dmg: 11, range: 0.45, cd: 1.1, sight: 6, xp: 40, bounty: 14 },
   { id: 'hexer', role: 'creep', creep: 1, name: 'Hollow Hexer', u: 1, r: 0.36, hp: 260, armor: 0, spd: 2.6, dmg: 15, range: 5, cd: 1.7, proj: 1, sight: 6, xp: 50, bounty: 18 },
@@ -80,6 +80,7 @@ export const ABIL = {
   whirl: { name: 'Whirling Axes', tgt: 'none', mana: 65, cd: 7, radius: 3, dmg: 85, per: 18, icon: 'whirl', desc: 'Spins and strikes every enemy nearby.' },
   frenzy: { name: 'Frenzy', tgt: 'none', lvl: 3, mana: 50, cd: 18, dur: 8, icon: 'frenzy', desc: '60% faster attacks and 20% faster movement for 8 s.' },
   snare: { name: 'Bramble Snare', tgt: 'point', mana: 70, cd: 9, range: 8, radius: 2.6, dmg: 40, per: 10, dur: 3, icon: 'snare', desc: 'Roots enemies in an area in place for 3 s.' },
+  renew: { name: 'Wild Renewal', tgt: 'none', mana: 70, cd: 9, radius: 5, heal: 120, per: 30, icon: 'renew', desc: 'Heals the Thornseer and nearby allied units.' },
   wolves: { name: 'Spirit Wolves', tgt: 'none', lvl: 3, mana: 100, cd: 30, dur: 35, icon: 'wolves', desc: 'Summons two spirit wolves for 35 s.' },
   // Buffs and debuffs (unlock at hero level 2)
   bulwark: { name: 'Bulwark', tgt: 'none', lvl: 2, mana: 70, cd: 22, radius: 6, dur: 8, icon: 'bulwark', desc: 'Buff: nearby allies take 35% less damage for 8 s.' },

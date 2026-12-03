@@ -280,4 +280,5 @@ const ZH = {
   'Tools': '工具', 'Put down {tool}': '放下{tool}', 'Deselect': '取消選擇', 'Remove': '移除',
   'Changed': '已修改',
   'Computer heroes': '電腦的英雄', '{slot} · ally': '{slot} · 盟友', '{slot} · enemy': '{slot} · 敵人',
+  'Wild Renewal': '荒野回春', 'Heals the Thornseer and nearby allied units.': '治療荊棘先知與附近的友方單位。', 'Hero ability 4 (Thornseer)': '英雄技能 4（荊棘先知）',
 };
