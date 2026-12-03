@@ -65,7 +65,7 @@ label{color:var(--mut);font-size:14px}
 .brand h1{font-size:clamp(44px,7vw,84px);letter-spacing:.02em;text-shadow:0 4px 24px rgba(0,0,0,.8)}
 .brand p{font-size:19px;color:#e6dcc5;margin:10px 0 0;text-shadow:0 2px 10px #000}
 .brand .ver{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--mut,#b9b2a0)}
-.brand .vernew{min-height:30px;padding:2px 12px;font-size:13px;border-radius:20px;color:#1b1407;background:var(--gold);border:0;font-weight:700;cursor:pointer;animation:verpulse 1.6s ease-in-out infinite}
+.brand .vernew{pointer-events:auto;min-height:30px;padding:2px 12px;font-size:13px;border-radius:20px;color:#1b1407;background:var(--gold);border:0;font-weight:700;cursor:pointer;animation:verpulse 1.6s ease-in-out infinite}
 @keyframes verpulse{50%{filter:brightness(1.25)}}
 .brand .badge{margin-top:16px;display:inline-block;font-size:13px;color:var(--gold);border:1px solid var(--edge2);border-radius:20px;padding:3px 12px;background:rgba(0,0,0,.45)}
 .menu{align-self:center;width:min(380px,100%);padding:22px;display:flex;flex-direction:column;gap:12px}
@@ -179,7 +179,9 @@ body.tablet .cmd svg{width:30px;height:30px}
   #mini{width:76px;height:76px}
   #modeX{white-space:nowrap;flex:none}
   #mode{bottom:202px;width:max-content;max-width:calc(100% - 16px)}
-  body #alerts{top:130px;width:calc(100% - 120px);left:8px;transform:none}
+  body #alerts{position:static;transform:none;display:block;width:auto}
+  body #alerts .alq{position:fixed;z-index:21;pointer-events:none;left:8px;width:calc(100% - 120px);max-width:none;align-items:flex-start}
+  body #alerts .alq.danger{top:134px}body #alerts .alq.warn{top:34%}body #alerts .alq.good{top:50%}body #alerts .alq.info{bottom:200px}
 }
 /* Phones held sideways (short screens): keep the middle of the screen for the map.
    Tool buttons become a two-column icon strip on the right edge, unit counters lose their labels,
@@ -203,7 +205,8 @@ body.tablet .cmd svg{width:30px;height:30px}
   #mini{width:96px;height:96px}
   #mode{bottom:120px;left:calc(50% - 50px);padding:3px 4px 3px 12px;font-size:13px;gap:8px;width:max-content;max-width:calc(100% - 130px)}
   #modeX{min-height:30px!important;padding:0 10px;white-space:nowrap;flex:none}
-  body #alerts{top:78px}
+  body #alerts{top:78px;left:6px;transform:none;width:calc(100% - 108px)}
+  body #alerts .al{font-size:13px;padding:4px 8px 4px 6px;gap:6px}body #alerts .al svg{width:20px;height:20px}
   body #toast{bottom:124px}
   #chatLog{bottom:122px}#chatBox{bottom:124px}
 }
@@ -278,11 +281,14 @@ button.danger{border-color:#b04a3a;color:#ffb3a3}
 @keyframes hot{50%{box-shadow:0 0 0 1px var(--c),0 0 4px var(--c)}}
 @media(max-width:900px){#jobs .job span{display:none}}
 /* alert banners */
-#alerts{position:fixed;top:108px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;z-index:21;pointer-events:none;width:min(560px,calc(100% - 24px))}
-#alerts .al{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 10px;border-radius:8px;font-weight:700;font-size:16px;background:rgba(18,20,22,.94);border:2px solid var(--ac);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.5);animation:alin .25s ease-out;transition:opacity .45s,transform .45s}
-#alerts .al svg{width:24px;height:24px;flex:none;color:var(--ac)}
-#alerts .al.go{cursor:pointer}#alerts .al.go:hover{background:rgba(40,42,46,.96)}
-#alerts .al.danger{--ac:#ff4a3a;background:linear-gradient(90deg,rgba(120,18,12,.95),rgba(30,12,10,.94));animation:alin .25s ease-out,flash 1s 3}
+/* desktop and sideways phones: one row of four columns side by side, centred along the top, one per level */
+#alerts{position:fixed;top:114px;left:50%;transform:translateX(-50%);display:flex;justify-content:center;align-items:flex-start;gap:0;width:min(1040px,calc(100% - 24px));z-index:21;pointer-events:none}
+#alerts .alq{flex:0 1 auto;min-width:0;max-width:25%;display:flex;flex-direction:column;gap:6px;align-items:stretch}
+/* backgrounds are 90% transparent: a heavy text shadow keeps the words readable over the map */
+#alerts .al{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 10px;border-radius:8px;font-weight:700;font-size:16px;background:rgba(18,20,22,.1);border:2px solid var(--ac);color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000,0 0 8px rgba(0,0,0,.8);animation:alin .25s ease-out;transition:opacity .45s,transform .45s}
+#alerts .al svg{width:24px;height:24px;flex:none;color:var(--ac);filter:drop-shadow(0 0 2px #000)}
+#alerts .al.go{cursor:pointer}#alerts .al.go:hover{background:rgba(40,42,46,.25)}
+#alerts .al.danger{--ac:#ff4a3a;background:linear-gradient(90deg,rgba(120,18,12,.1),rgba(30,12,10,.1));animation:alin .25s ease-out,flash 1s 3}
 #alerts .al.warn{--ac:#ffb020}#alerts .al.good{--ac:#5cdc6a}#alerts .al.info{--ac:#ecd9a0}
 #alerts .al.out{opacity:0;transform:translateY(-8px)}
 @keyframes alin{from{opacity:0;transform:translateY(-10px) scale(.96)}}
