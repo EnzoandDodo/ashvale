@@ -1826,7 +1826,7 @@ async function boot() {
       });
     }).catch(e => console.warn('website platform unavailable', e));
   }
-  window.__ashvale = { view, get G() { return G; }, get server() { return server; }, get conn() { return conn; }, audio };
+  window.__ashvale = { view, get G() { return G; }, get server() { return server; }, get conn() { return conn; }, audio, alerts };
 }
 boot();
 }

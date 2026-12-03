@@ -179,7 +179,8 @@ body.tablet .cmd svg{width:30px;height:30px}
   #mini{width:76px;height:76px}
   #modeX{white-space:nowrap;flex:none}
   #mode{bottom:202px;width:max-content;max-width:calc(100% - 16px)}
-  body #alerts{top:130px;width:calc(100% - 120px);left:8px;transform:none}
+  body #alerts .alq.alq{left:8px;right:auto;transform:none;width:calc(100% - 120px);align-items:flex-start}
+  body #alerts .alq.danger{top:134px}body #alerts .alq.warn{top:34%}body #alerts .alq.good{top:50%}body #alerts .alq.info{top:auto;bottom:200px}
 }
 /* Phones held sideways (short screens): keep the middle of the screen for the map.
    Tool buttons become a two-column icon strip on the right edge, unit counters lose their labels,
@@ -203,7 +204,11 @@ body.tablet .cmd svg{width:30px;height:30px}
   #mini{width:96px;height:96px}
   #mode{bottom:120px;left:calc(50% - 50px);padding:3px 4px 3px 12px;font-size:13px;gap:8px;width:max-content;max-width:calc(100% - 130px)}
   #modeX{min-height:30px!important;padding:0 10px;white-space:nowrap;flex:none}
-  body #alerts{top:78px}
+  body #alerts .alq.danger{top:78px}
+  body #alerts .alq.warn,body #alerts .alq.good{top:32%;width:min(300px,34%)}
+  body #alerts .alq.good{right:96px}
+  body #alerts .alq.info{bottom:124px}
+  body #alerts .al{font-size:14px;padding:5px 12px 5px 8px}
   body #toast{bottom:124px}
   #chatLog{bottom:122px}#chatBox{bottom:124px}
 }
@@ -278,11 +283,16 @@ button.danger{border-color:#b04a3a;color:#ffb3a3}
 @keyframes hot{50%{box-shadow:0 0 0 1px var(--c),0 0 4px var(--c)}}
 @media(max-width:900px){#jobs .job span{display:none}}
 /* alert banners */
-#alerts{position:fixed;top:108px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;z-index:21;pointer-events:none;width:min(560px,calc(100% - 24px))}
-#alerts .al{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 10px;border-radius:8px;font-weight:700;font-size:16px;background:rgba(18,20,22,.94);border:2px solid var(--ac);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.5);animation:alin .25s ease-out;transition:opacity .45s,transform .45s}
-#alerts .al svg{width:24px;height:24px;flex:none;color:var(--ac)}
-#alerts .al.go{cursor:pointer}#alerts .al.go:hover{background:rgba(40,42,46,.96)}
-#alerts .al.danger{--ac:#ff4a3a;background:linear-gradient(90deg,rgba(120,18,12,.95),rgba(30,12,10,.94));animation:alin .25s ease-out,flash 1s 3}
+#alerts .alq{position:fixed;display:flex;flex-direction:column;gap:6px;z-index:21;pointer-events:none}
+#alerts .alq.danger{top:114px;left:50%;transform:translateX(-50%);width:min(480px,calc(100% - 24px));align-items:center}
+#alerts .alq.warn{top:30%;left:12px;width:min(320px,38%);align-items:flex-start}
+#alerts .alq.good{top:30%;right:76px;width:min(320px,38%);align-items:flex-end}
+#alerts .alq.info{bottom:222px;left:50%;transform:translateX(-50%);width:min(480px,calc(100% - 24px));align-items:center}
+/* backgrounds are 90% transparent: a heavy text shadow keeps the words readable over the map */
+#alerts .al{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 10px;border-radius:8px;font-weight:700;font-size:16px;background:rgba(18,20,22,.1);border:2px solid var(--ac);color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000,0 0 8px rgba(0,0,0,.8);animation:alin .25s ease-out;transition:opacity .45s,transform .45s}
+#alerts .al svg{width:24px;height:24px;flex:none;color:var(--ac);filter:drop-shadow(0 0 2px #000)}
+#alerts .al.go{cursor:pointer}#alerts .al.go:hover{background:rgba(40,42,46,.25)}
+#alerts .al.danger{--ac:#ff4a3a;background:linear-gradient(90deg,rgba(120,18,12,.1),rgba(30,12,10,.1));animation:alin .25s ease-out,flash 1s 3}
 #alerts .al.warn{--ac:#ffb020}#alerts .al.good{--ac:#5cdc6a}#alerts .al.info{--ac:#ecd9a0}
 #alerts .al.out{opacity:0;transform:translateY(-8px)}
 @keyframes alin{from{opacity:0;transform:translateY(-10px) scale(.96)}}

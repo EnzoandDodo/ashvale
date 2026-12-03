@@ -5,12 +5,15 @@ const LEVEL_SOUND = { danger: 'alarm', warn: 'alertWarn', good: 'alertGood', inf
 export class Alerts {
   // box: banner container; flash: element pulsed red on attacks; o: { tl, getLang, settings, play, onJump, svg }
   constructor(box, flash, o) {
-    this.box = box; this.flash = flash; this.o = o; this.cool = new Map(); this.lastPos = null; this.history = [];
+    // Each alert level gets its own spot on screen: danger top centre, warn left, good right, info bottom centre.
+    this.box = box; this.q = {};
+    for (const lv of ['danger', 'warn', 'good', 'info']) { const q = document.createElement('div'); q.className = 'alq ' + lv; box.append(q); this.q[lv] = q; }
+    this.flash = flash; this.o = o; this.cool = new Map(); this.lastPos = null; this.history = [];
     this.speaking = null; this.pending = null; this.voices = [];
     const ss = this.ss = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
     if (ss) { const load = () => { try { this.voices = ss.getVoices() || []; } catch { this.voices = []; } }; load(); try { ss.addEventListener('voiceschanged', load); } catch { } }
   }
-  clear() { this.cool.clear(); this.lastPos = null; this.history.length = 0; this.box.replaceChildren(); if (this.ss) try { this.ss.cancel(); } catch { } this.speaking = this.pending = null; }
+  clear() { this.cool.clear(); this.lastPos = null; this.history.length = 0; for (const q of Object.values(this.q)) q.replaceChildren(); if (this.ss) try { this.ss.cancel(); } catch { } this.speaking = this.pending = null; }
   // ev: { key, cd (s), level: danger|warn|good|info, prio 0-3, text, icon, x, z, sound }
   push(ev) {
     const now = performance.now() / 1000, last = this.cool.get(ev.key) || -1e9;
@@ -35,8 +38,9 @@ export class Alerts {
     d.innerHTML = this.o.svg(ev.icon || 'idle');
     const t = document.createElement('span'); t.textContent = ev.text; d.append(t);
     if (ev.x != null) { d.title = this.o.tl('Click to look'); d.onclick = () => this.o.onJump(ev.x, ev.z); }
-    this.box.prepend(d);
-    while (this.box.children.length > 4) this.box.lastChild.remove();
+    const q = this.q[ev.level] || this.q.info;
+    q.prepend(d);
+    while (q.children.length > 3) q.lastChild.remove();
     setTimeout(() => d.classList.add('out'), (ev.level === 'danger' ? 6500 : 4200));
     setTimeout(() => d.remove(), (ev.level === 'danger' ? 7000 : 4700));
   }
