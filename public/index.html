@@ -101,7 +101,7 @@ label{color:var(--mut);font-size:14px}
 .pl i{width:10px;height:10px;border-radius:50%;flex:none}.pl.out{opacity:.45;text-decoration:line-through}
 #bottom{display:grid;grid-template-columns:196px minmax(0,1fr) 272px;gap:8px;padding:8px;margin:0 auto 8px;width:min(1100px,calc(100% - 16px));height:200px}
 /* Nothing selected: hide the unit info and command buttons, keep only the minimap in the corner. */
-#bottom.nosel{grid-template-columns:auto;width:auto;align-self:flex-start;margin:0 0 8px 8px}
+#hud #bottom.nosel{grid-template-columns:auto;width:auto;align-self:flex-start;margin:0 0 8px 8px}
 #bottom.nosel #info,#bottom.nosel #card{display:none}
 #mini{width:180px;height:180px;border:2px solid var(--edge);border-radius:4px;background:#111;touch-action:none;cursor:crosshair}
 .minibox{position:relative;display:flex;align-items:center;justify-content:center}
@@ -152,6 +152,32 @@ body.tablet .cmd svg{width:30px;height:30px}
 #chatBox{position:fixed;left:50%;bottom:226px;transform:translateX(-50%);width:min(520px,calc(100% - 24px));display:none;gap:6px;padding:6px;z-index:25}
 #chatBox.on{display:flex}#chatIn{flex:1;user-select:text;-webkit-user-select:text}#chatTo{min-width:70px}
 @media(max-height:520px){#chatLog{bottom:138px}#chatBox{bottom:140px}}
+/* Phones held sideways (short screens): keep the middle of the screen for the map.
+   Tool buttons become a two-column icon strip on the right edge, unit counters lose their labels,
+   the bottom panel is shorter and stops before that strip, hints sit just above the panel. */
+@media(max-height:520px){
+  #top{margin-top:3px;min-height:40px;padding:2px 6px;gap:4px;flex-wrap:nowrap;max-width:calc(100% - 12px)}
+  #top button{min-height:34px;padding:0 10px}
+  #top .res{font-size:15px;padding:0 5px}
+  #plist{min-width:0;overflow:hidden;flex-wrap:nowrap}
+  body #jobs{top:47px;gap:4px;max-width:calc(100vw - 120px)}
+  body #jobs .job{min-height:26px;padding:0 7px 0 4px;gap:3px}
+  body #jobs .job span{display:none}
+  body #jobs .job svg{width:16px;height:16px}
+  body #jobs .job b{font-size:13px}
+  #tools,body.tablet #tools{top:50px;bottom:auto;right:4px;display:grid;grid-template-columns:repeat(2,40px);gap:4px;max-width:none}
+  #tools button{width:40px;height:38px;min-height:0}
+  #tools span{display:none}
+  #tools svg{width:22px;height:22px}
+  #hud #bottom{height:112px;width:calc(100% - 104px);margin:0 0 4px 6px;align-self:flex-start;grid-template-columns:100px minmax(0,1fr) 196px}
+  #hud #bottom.nosel{width:auto;grid-template-columns:auto}
+  #mini{width:96px;height:96px}
+  #mode{bottom:120px;left:calc(50% - 50px);padding:3px 4px 3px 12px;font-size:13px;gap:8px;width:max-content;max-width:calc(100% - 130px)}
+  #modeX{min-height:30px!important;padding:0 10px;white-space:nowrap;flex:none}
+  body #alerts{top:78px}
+  body #toast{bottom:124px}
+  #chatLog{bottom:122px}#chatBox{bottom:124px}
+}
 /* editor */
 #editor{flex-direction:column;justify-content:space-between;pointer-events:none}
 #etop{margin:8px;padding:6px 8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
