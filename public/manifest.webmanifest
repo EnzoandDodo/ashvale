@@ -1,0 +1,10 @@
+{
+  "name": "Ashvale RTS",
+  "short_name": "Ashvale",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#1d2024",
+  "theme_color": "#1d2024",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

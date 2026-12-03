@@ -4,7 +4,7 @@ import { audio } from './audio.js';
 import { tl, setLang, getLang, detectLang, LANG_NAMES } from './i18n.js';
 import { Sim } from './sim.js';
 import { HostServer, ClientConn, claudeUse, newCode, cleanCode, ROOM_PREFIX, validPick, validDiff, validGold, validLumber } from './net.js';
-import { KINDS, KI, TEAM_COLORS, SLOT_NAMES, TILES, HERO_XP, heroMaxHp, heroMaxMana, defaultMap, encodeMap, decodeMap, cloneMap, blankMap, footprint, validateMap, FACTIONS, ABIL, HEROES, heroFac, randomHero, CAMPS, CREEP, NEUTRAL, upgradable, heroDmg, DIFFS, START_GOLD, START_LUMBER, JOB, BUFF, canRank, maxHpOf } from './data.js';
+import { KINDS, KI, TEAM_COLORS, SLOT_NAMES, TILES, HERO_XP, heroMaxHp, heroMaxMana, defaultMap, encodeMap, decodeMap, cloneMap, blankMap, footprint, validateMap, FACTIONS, ABIL, HEROES, heroFac, randomHero, CAMPS, CREEP, NEUTRAL, upgradable, heroDmg, DIFFS, START_GOLD, START_LUMBER, JOB, BUFF, canRank, maxHpOf, applyRules, cleanRules, kindFields, abilFields, kField, baseKind, baseAbil, mineGold, MINE_GOLD } from './data.js';
 
 {
 const $ = s => document.querySelector(s);
@@ -46,6 +46,8 @@ const PATHS = {
   army: '<path d="M7 2 9 4l-1 1 5 5-2 2-5-5-1 1-2-2zm10 0 2 2-1 1 1 1-5 5-2-2 5-5zM6 15l3 3-4 4-3-3zm12 0 4 4-3 3-4-4z"/>',
   idle: '<path d="M10 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM5 21v-6c0-3 2.2-5 5-5 1.6 0 3 .6 4 1.8V21zM15 3h6v1.6l-3.6 4.2H21V10h-6V8.4l3.6-4.2H15z"/>',
   zin: '<path d="M10 3a7 7 0 0 1 5.6 11.2l5.6 5.6-1.4 1.4-5.6-5.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM9 7h2v2h2v2h-2v2H9v-2H7V9h2z"/>',
+  full: '<path d="M3 3h7v2H5v5H3zm11 0h7v7h-2V5h-5zM3 14h2v5h5v2H3zm16 0h2v7h-7v-2h5z"/>',
+  unfull: '<path d="M8 3h2v7H3V8h5zm6 0h2v5h5v2h-7zM3 14h7v7H8v-5H3zm11 0h7v2h-5v5h-2z"/>',
   zout: '<path d="M10 3a7 7 0 0 1 5.6 11.2l5.6 5.6-1.4 1.4-5.6-5.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM7 9h6v2H7z"/>',
   forge: '<path d="M3 8h13c0 2.8-2 4.5-5 5v2h3v2H6v-2h3v-2C6 12.5 4 11 3 8zm14 0h4v2h-4z"/>',
   lodge: '<path d="M12 2 2 13h3v8h14v-8h3zm-2 19v-5h4v5zM6 6 4 3h2l2 3zm12 0 2-3h-2l-2 3z"/>',
@@ -173,6 +175,7 @@ function applyStatic() {
   for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = tl(el.dataset.i18nTitle);
   document.title = tl('Ashvale RTS');
   const ls = document.querySelector('#langSel'); if (ls) ls.value = getLang();
+  try { showFull(); } catch { /* applyStatic can run before the full screen helpers are set up */ }
 }
 applyStatic();
 const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -240,6 +243,7 @@ function drawPreview(cv, map) {
 // ---------- the game controller ----------
 class Game {
   constructor(mode, map, slots, mySlot, fog, opts = {}) {
+    applyRules(map.rules); // the map's own unit/building/ability numbers, or the defaults
     this.mode = mode; this.map = map; this.slots = slots; this.mySlot = mySlot; this.teams = slots.map(s => s.team); view.maxD = 46; this.fog = !!fog;
     this.fac = mySlot >= 0 ? heroFac(slots[mySlot].hero) : 0; this.F = FACTIONS[this.fac];
     view.reset(); view.setMap(map); view.mySlot = mySlot; view.teams = this.teams; view.humans = slots.map(s => s && s.t === 'h'); view.labels = null; view.setFog(this.fog, mySlot, this.teams); alerts.clear();
@@ -325,11 +329,16 @@ class Game {
   }
   setTarget(t) {
     this.target = t; view.setGhost([]);
-    const txt = !t ? '' : t.k === 'build' ? tl(isTouchUI() ? 'Place {name} — tap to position, tap again to build' : 'Place {name} (Shift to place more)', { name: kn(KI[t.kind]) })
+    const txt = !t ? '' : t.k === 'build' ? tl(isTouchUI() ? 'Place {name}: touch to see where it goes, lift your finger to build' : 'Place {name} (Shift to place more)', { name: kn(KI[t.kind]) })
       : t.k === 'cast' ? tl('{name}: choose a spot', { name: tl(ABIL[t.ab].name) })
       : tl({ amove: 'Attack: choose a target or spot', move: 'Move: choose a destination', gather: 'Gather: choose a gold mine or tree', rally: 'Rally: choose a point' }[t.k]);
     $('#modeTxt').textContent = txt; $('#mode').classList.toggle('on', !!t);
     $('#gl').style.cursor = t ? 'crosshair' : '';
+  }
+  // Touch placement: show the building's footprint under the finger (green fits, red blocked).
+  placeAt(sx, sy) {
+    const t = this.target, p = view.pickGround(sx, sy); if (!t || !p) return;
+    t.at = [Math.floor(p.x), Math.floor(p.z)]; view.setGhost(view.canPlace(t.kind, t.at[0], t.at[1]));
   }
   treeAt(px, pz) { for (const dy of [0, 1, 2]) { const i = view.isTree(Math.floor(px), Math.floor(pz) + dy); if (i >= 0) return i; } return -1; }
   canAfford(k, food) {
@@ -374,12 +383,8 @@ class Game {
     else if (t.k === 'rally') { const b = this.sel().find(e => this.own(e) && KINDS[e.k].trains); if (b) this.issue({ k: 'p', b: b.id, x: px, z: pz }); view.marker(px, pz, false); audio.play('ack'); }
     else if (t.k === 'build') {
       let tx = Math.floor(px), ty = Math.floor(pz);
-      if (touch) {
-        const f = t.at && footprint(KI[t.kind].size, t.at[0], t.at[1]);
-        if (!f || tx < f.x0 || tx > f.x1 || ty < f.y0 || ty > f.y1) { t.at = [tx, ty]; view.setGhost(view.canPlace(t.kind, tx, ty)); return; }
-        [tx, ty] = t.at;
-      }
-      if (!view.canPlace(t.kind, tx, ty).every(x => x[2])) { toast(tl(ERR[1])); audio.play('error'); return; }
+      if (touch && t.at) [tx, ty] = t.at; // touch: where the footprint was shown when the finger lifted
+      if (!view.canPlace(t.kind, tx, ty).every(x => x[2])) { toast(tl(ERR[1])); audio.play('error'); if (touch) { t.at = null; view.setGhost([]); } return; }
       const k = KI[t.kind]; if (!this.canAfford(k)) return this.setTarget(null);
       const ws = this.units().filter(e => KINDS[e.k].worker); if (!ws.length) return this.setTarget(null);
       ws.sort((a, b) => Math.hypot(a.rx - tx, a.rz - ty) - Math.hypot(b.rx - tx, b.rz - ty));
@@ -745,7 +750,7 @@ cv.addEventListener('pointerdown', e => {
   if (e.pointerType === 'touch') return touchDown(e);
   const x = e.clientX, y = e.clientY;
   if (e.button === 1 || (e.button === 2 && ED)) { mouse.pan = { x, y }; e.preventDefault(); return; }
-  if (ED) { if (e.button === 0) { ED.stroke = true; ED.paintAt(x, y, true); } return; }
+  if (ED) { if (e.button === 0) { if (ED.tool === 'pick') return ED.pickAt(x, y); ED.stroke = true; ED.paintAt(x, y, true); } return; }
   if (e.button === 2) {
     if (G.target) return G.setTarget(null);
     const p = view.pickGround(x, y); if (p) G.smart(p.x, p.z, view.pickEnt(x, y));
@@ -782,10 +787,19 @@ function touchDown(e) {
   clearTimeout(longTimer);
   if (touches.size === 1) {
     gesture = { type: 'tap', x: e.clientX, y: e.clientY };
-    if (ED) { edFold(); if (ED.tool !== 'hand') { gesture.type = 'paint'; ED.paintAt(e.clientX, e.clientY, true); } else gesture.type = 'pan'; return; }
+    if (ED) {
+      edFold();
+      // Objects: show where it goes while the finger is down, place it when the finger lifts.
+      if (isObjTool(ED.tool)) { gesture.type = 'place'; ED.hoverAt(e.clientX, e.clientY); }
+      else if (ED.tool === 'pick') gesture.type = 'tap';
+      else if (ED.tool !== 'hand') { gesture.type = 'paint'; ED.paintAt(e.clientX, e.clientY, true); } else gesture.type = 'pan';
+      return;
+    }
+    if (G && G.target && G.target.k === 'build') { gesture.type = 'place'; G.placeAt(e.clientX, e.clientY); return; }
     longTimer = setTimeout(() => { if (gesture && gesture.type === 'tap') { gesture.type = 'long'; const hit = view.pickEnt(gesture.x, gesture.y, 1.4); if (hit && G.own(hit)) G.selectType(hit); } }, 520);
   } else if (touches.size === 2) {
     if (ED && gesture && gesture.type === 'paint') ED.endStroke();
+    if (gesture && gesture.type === 'place') { view.setGhost([]); if (G && G.target) G.target.at = null; } // a second finger zooms instead of placing
     gesture = { type: 'pinch', d: tdist(), mid: tmid() }; view.box = null;
   }
 }
@@ -794,6 +808,7 @@ function touchMove(e) {
   const prev = { x: t.x, y: t.y }; t.x = e.clientX; t.y = e.clientY;
   if (gesture.type === 'pinch') { if (touches.size < 2) return; const d = tdist(), m = tmid(); view.zoom(gesture.d / d); view.cam.d = view.cam.td; gesture.d = d; panScreen(gesture.mid, m); gesture.mid = m; return; }
   if (gesture.type === 'paint') { ED.paintAt(t.x, t.y, false); return; }
+  if (gesture.type === 'place') { gesture.x = t.x; gesture.y = t.y; if (ED) ED.hoverAt(t.x, t.y); else if (G && G.target) G.placeAt(t.x, t.y); return; }
   if (gesture.type === 'tap' && Math.hypot(t.x - gesture.x, t.y - gesture.y) > 12) { clearTimeout(longTimer); gesture.type = G && G.boxMode ? 'box' : 'pan'; }
   if (gesture.type === 'pan') panScreen(prev, t);
   if (gesture.type === 'box') view.box = { x0: gesture.x, y0: gesture.y, x1: t.x, y1: t.y };
@@ -803,6 +818,12 @@ function touchUp(e) {
   if (!gesture || touches.size) return;
   const g = gesture; gesture = null;
   if (g.type === 'paint') ED.endStroke();
+  if (g.type === 'place') {
+    if (ED) { ED.paintAt(g.x, g.y, true); view.setGhost([]); ED.endStroke(); return; }
+    const p = G && G.target && view.pickGround(g.x, g.y); if (p) G.execTarget(p.x, p.z, null, false, true);
+    return;
+  }
+  if (g.type === 'tap' && ED) { ED.pickAt(g.x, g.y); return; }
   if (g.type === 'box' && view.box) { const b = view.box; view.box = null; G.boxSelect(view.inRect(b.x0, b.y0, b.x1, b.y1)); G.boxMode = false; $('#tBox').classList.remove('on'); }
   if (g.type === 'tap' && G) {
     const p = view.pickGround(g.x, g.y); if (!p) return;
@@ -902,6 +923,25 @@ $('#bSpeed').onclick = () => G && G.cycleSpeed();
 $('#tLock').onclick = () => G && G.toggleLock();
 function showSpeed(g) { const b = $('#bSpeed'); b.textContent = 'x' + ((g && g.speed) || 1); b.classList.toggle('on', !!g && g.speed > 1); b.hidden = !g || g.mode !== 'local'; }
 function applySound() { audio.set({ vol: { music: settings.music, sfx: settings.sfx }, muted: settings.muted }); const b = $('#bSnd'); if (b) { b.innerHTML = icon(settings.muted ? 'mute' : 'snd'); b.setAttribute('aria-label', tl(settings.muted ? 'Sound off' : 'Sound on')); } }
+// Full screen (not offered where the browser has no full screen for pages, such as Safari on iPhone:
+// there, Add to Home Screen opens the game full screen through the web app manifest).
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const fsOK = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+function toggleFull() {
+  if (fsEl()) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  const el = document.documentElement, r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' });
+  if (r && r.catch) r.catch(() => toast(tl('Full screen is not available here')));
+}
+function showFull() {
+  const on = !!fsEl(), lab = tl(on ? 'Exit full screen' : 'Full screen');
+  for (const b of document.querySelectorAll('.fsbtn')) {
+    b.hidden = !fsOK(); b.setAttribute('aria-label', lab); b.title = lab; b.setAttribute('aria-pressed', on);
+    if (b.classList.contains('ibtn')) b.innerHTML = icon(on ? 'unfull' : 'full'); else b.textContent = lab;
+  }
+}
+for (const b of document.querySelectorAll('.fsbtn')) b.onclick = toggleFull;
+document.addEventListener('fullscreenchange', showFull); document.addEventListener('webkitfullscreenchange', showFull);
+showFull();
 $('#bSnd').onclick = () => { settings.muted = !settings.muted; store.set('settings', settings); applySound(); audio.unlock(); };
 // Browsers start audio only after a user gesture; also choose the soundtrack for the current screen.
 function musicFor() {
@@ -1348,18 +1388,19 @@ function renderLobby() {
 }
 
 // ---------- map editor ----------
+const isObjTool = t => t === 'mine' || t === 'unmine' || t === 'uncamp' || /^[sc][0-9]$/.test(t);
 const ETOOLS = [
   ['Terrain', [['t0', 'Grass', TILES[0].col], ['t1', 'Dirt', TILES[1].col], ['t2', 'Cobble', TILES[2].col], ['t3', 'Water', TILES[3].col], ['t4', 'Rock', TILES[4].col]]],
   ['Objects', [['tree', 'Trees', '#2f5d2a'], ['untree', 'Clear trees', '#6b4a2a'], ['mine', 'Gold mine', '#ffd34d'], ['unmine', 'Remove mine', '#7a6e5e']]],
   ['Start locations', TEAM_COLORS.slice(0, 4).map((c, i) => ['s' + i, SLOT_NAMES[i], c])],
   ['Monster camps', [['c1', 'Easy camp', '#c9a45a'], ['c2', 'Medium camp', '#d87a3a'], ['c3', 'Hard camp', '#c0392b'], ['uncamp', 'Remove camp', '#7a6e5e']]],
   ['Brush', [['b1', 'Small', ''], ['b2', 'Medium', ''], ['b3', 'Large', '']]],
-  ['View', [['hand', 'Pan (touch)', '']]],
+  ['Edit', [['pick', 'Select object', '#d9d2bf'], ['hand', 'Pan (touch)', '']]],
 ];
 class Editor {
   constructor(map) {
     if (server || conn) leave();
-    G = null; tickFn = null; ED = this;
+    G = null; tickFn = null; ED = this; applyRules(null);
     this.map = cloneMap(map); this.tool = 't0'; this.brush = 1; this.last = null; this.dirtyT = false; this.dirtyTr = false; this.tT = 0;
     view.reset(); view.setMap(this.map); view.mySlot = 0; view.teams = [1, 2, 3, 4];
     view.maxD = 90; view.centerOn(this.map.w / 2, this.map.h / 2 - 1, true); view.cam.td = view.cam.d = this.map.w * 1.15;
@@ -1368,6 +1409,7 @@ class Editor {
   }
   palette() {
     const p = $('#epal'); p.replaceChildren();
+    p.append(h('button', { class: 'primary', id: 'eData', text: tl('Object data'), onclick: () => { edFold(); openObjectData(); } }));
     for (const [title, list] of ETOOLS) {
       p.append(h('h3', { text: tl(title) })); const g = h('div', { class: 'tools' });
       for (const [id, label, col] of list) {
@@ -1379,12 +1421,12 @@ class Editor {
       p.append(g);
     }
     const cur = ETOOLS.flatMap(t => t[1]).find(t => t[0] === this.tool) || ['', '', ''];
-    $('#eTool').replaceChildren(cur[2] ? h('span', { class: 'sw', style: `background:${cur[2]}` }) : null, tl(cur[1]), this.tool === 'hand' ? '' : ' · ' + tl(['Small', 'Medium', 'Large'][this.brush - 1]), ' ▾');
+    $('#eTool').replaceChildren(cur[2] ? h('span', { class: 'sw', style: `background:${cur[2]}` }) : null, tl(cur[1]), this.tool === 'hand' || this.tool === 'pick' || (isObjTool(this.tool) && this.tool !== 'tree') ? '' : ' · ' + tl(['Small', 'Medium', 'Large'][this.brush - 1]), ' ▾');
     p.append(h('p', { class: 'note', text: tl('{w} × {h} · {s} starts · {m} mines · {c} camps · {t} trees', { w: this.map.w, h: this.map.h, s: this.map.starts.length, m: this.map.mines.length, c: this.map.camps.length, t: this.map.trees.size }) }));
   }
   syncEnts() {
     const ents = []; let id = 1;
-    for (const [x, y] of this.map.mines) { const f = footprint(3, x, y); ents.push({ id: id++, k: KI.mine.i, o: 4, x: f.cx, z: f.cz, hp: 2000, face: 0, st: 'i', ac: 0, tg: 0, ex: 60 }); }
+    for (const a of this.map.mines) { const f = footprint(3, a[0], a[1]); ents.push({ id: id++, k: KI.mine.i, o: 4, x: f.cx, z: f.cz, hp: 2000, face: 0, st: 'i', ac: 0, tg: 0, ex: mineGold(a) / 100 }); }
     this.map.starts.forEach(([x, y], i) => { const f = footprint(3, x, y); ents.push({ id: 300 + i, k: KI.hall.i, o: i, x: f.cx, z: f.cz, hp: 1500, face: 0, st: 'i', ac: 0, tg: 0, ex: 0 }); });
     this.map.camps.forEach(([x, y, l], ci) => CAMPS[l].forEach((kid, j) => { const a = j / 3 * 6.283; ents.push({ id: 400 + ci * 4 + j, k: KI[kid].i, o: CREEP, x: x + .5 + Math.cos(a) * .9, z: y + .5 + Math.sin(a) * .9, hp: KI[kid].hp, face: 0, st: 'i', ac: 0, tg: 0, ex: 0 }); }));
     view.apply({ ents, tr: [], fx: [], r: [], hs: {}, q: {} }, { silent: true });
@@ -1420,7 +1462,7 @@ class Editor {
   }
   hoverAt(sx, sy) {
     const t = this.tileAt(sx, sy); if (!t) return view.setGhost([]);
-    if (this.tool === 'hand') return view.setGhost([]);
+    if (this.tool === 'hand' || this.tool === 'pick') return view.setGhost([]);
     if (this.tool[0] === 'c' && this.tool.length === 2) { const ok = this.campOk(t[0], t[1]); const g = []; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) g.push([t[0] + x, t[1] + y, ok]); return view.setGhost(g); }
     if (this.tool === 'mine' || this.tool[0] === 's') { const ok = this.footOk(t[0], t[1], this.tool[0] === 's' ? +this.tool[1] : -1); const g = []; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) g.push([t[0] + x, t[1] + y, ok]); return view.setGhost(g); }
     view.setGhost(this.brushTiles(t[0], t[1]).map(([x, y]) => [x, y, true]));
@@ -1429,7 +1471,7 @@ class Editor {
     const t = this.tileAt(sx, sy); if (!t) return;
     const key = t.join(','); if (!first && key === this.last) return; this.last = key;
     const m = this.map, [tx, ty] = t, tool = this.tool;
-    if (tool === 'hand') return;
+    if (tool === 'hand' || tool === 'pick') return;
     if (tool[0] === 't' && tool.length === 2) {
       const tt = +tool[1];
       for (const [x, y] of this.brushTiles(tx, ty)) {
@@ -1448,7 +1490,7 @@ class Editor {
     } else if (first && tool === 'mine') {
       if (!this.footOk(tx, ty)) return toast(tl('Gold mines need open ground, away from other mines and starts'));
       if (m.mines.length >= 16) return toast(tl('Up to 16 gold mines'));
-      m.mines.push([tx, ty]); this.clearTrees(tx, ty, 1); this.syncEnts(); audio.play('thump');
+      m.mines.push([tx, ty, MINE_GOLD]); this.clearTrees(tx, ty, 1); this.syncEnts(); audio.play('thump');
     } else if (first && tool[0] === 'c' && tool.length === 2) {
       if (!this.campOk(tx, ty)) return toast(tl('Camps need open ground, at least 9 tiles from start locations'));
       if (m.camps.length >= 24) return toast(tl('Up to 24 camps'));
@@ -1464,6 +1506,19 @@ class Editor {
       m.starts[si] = [tx, ty]; this.clearTrees(tx, ty, 3); this.syncEnts(); audio.play('thump');
     }
     this.palette.pending = true;
+  }
+  // The placed object (start, mine or camp) covering a tile, if any.
+  objectAt(tx, ty) {
+    const m = this.map, near = ([x, y]) => Math.abs(x - tx) <= 1 && Math.abs(y - ty) <= 1;
+    let i = m.starts.findIndex(near); if (i >= 0) return { t: 'start', i };
+    i = m.mines.findIndex(near); if (i >= 0) return { t: 'mine', i };
+    i = m.camps.findIndex(near); if (i >= 0) return { t: 'camp', i };
+    return null;
+  }
+  pickAt(sx, sy) {
+    const t = this.tileAt(sx, sy), o = t && this.objectAt(t[0], t[1]);
+    if (!o) return toast(tl('Tap a start location, gold mine or monster camp'));
+    audio.play('ui'); openObjectProps(o);
   }
   clearTrees(tx, ty, r) { const m = this.map; for (let y = ty - r; y <= ty + r; y++) for (let x = tx - r; x <= tx + r; x++) if (m.trees.delete(y * m.w + x)) this.dirtyTr = true; }
   endStroke() { this.last = null; this.flush(true); this.palette(); this.save(true); }
@@ -1516,6 +1571,92 @@ function edFold(which) {
   for (const [k, btn] of [['pal', '#eTool'], ['more', '#eMore']]) { const on = k === which && !ed.classList.contains(k); ed.classList.toggle(k, on); $(btn).setAttribute('aria-expanded', on); }
 }
 $('#eTool').onclick = () => edFold('pal');
+
+// ---------- object data (per-map numbers for every unit, building, hero, creep, research and ability) ----------
+const OD_CATS = [
+  ['bld', 'Buildings', () => KINDS.filter(k => k.b && !k.neutral)],
+  ['unit', 'Units', () => KINDS.filter(k => k.u && !k.hero && !k.creep && !k.summon)],
+  ['hero', 'Heroes', () => KINDS.filter(k => k.hero)],
+  ['neut', 'Neutral', () => KINDS.filter(k => k.neutral || k.creep || k.summon)],
+  ['res', 'Research', () => KINDS.filter(k => typeof k.research === 'string')],
+  ['abil', 'Abilities', () => Object.keys(ABIL).map(id => ({ id, name: ABIL[id].name, abil: true }))],
+];
+const KF_LABEL = { hp: 'Hit points', mana: 'Mana', armor: 'Armor', dmg: 'Attack damage', range: 'Attack range', cd: 'Seconds between attacks', spd: 'Move speed', sight: 'Sight range',
+  gold: 'Gold cost', lumber: 'Lumber cost', bt: 'Build or train time (s)', xp: 'Experience', bounty: 'Gold bounty' };
+const AF_LABEL = { mana: 'Mana cost', cd: 'Cooldown (s)', dmg: 'Damage', heal: 'Healing', per: 'Extra per hero level', radius: 'Area radius', range: 'Cast range', dur: 'Duration (s)' };
+const facName = id => { const f = FACTIONS.find(f => [...f.build, f.worker, f.melee, f.ranged, ...f.heroes].includes(id)); return f ? tl(f.name) : ''; };
+const catOf = id => ABIL[id] ? 'abil' : (OD_CATS.find(([, , list]) => list().some(k => k.id === id)) || ['bld'])[0];
+function openObjectData(start) {
+  if (!ED) return;
+  const r = ED.map.rules = cleanRules(ED.map.rules);
+  let cat = start ? catOf(start) : 'bld', cur = start || null;
+  modal(b => {
+    b.classList.add('wide');
+    const bar = h('div', { class: 'tabs', role: 'tablist' }), pick = h('select', { id: 'odObj', 'aria-label': tl('Object') }), form = h('div', { class: 'odf' });
+    const store_ = (abil, id) => (abil ? r.a : r.k);
+    const draw = () => {
+      for (const x of bar.children) x.classList.toggle('on', x.dataset.t === cat);
+      const list = OD_CATS.find(c => c[0] === cat)[2]();
+      if (!list.some(k => k.id === cur)) cur = list[0].id;
+      pick.replaceChildren(...list.map(k => { const mod = (k.abil ? r.a : r.k)[k.id]; const fac = facName(k.id); return h('option', { value: k.id, text: (mod ? '● ' : '') + tl(k.name) + (fac ? ' · ' + fac : '') }); }));
+      pick.value = cur;
+      const id = cur, abil = cat === 'abil', fields = abil ? abilFields(id) : kindFields(id), base = abil ? baseAbil(id) : baseKind(id), src = store_(abil);
+      form.replaceChildren();
+      for (const [f, [min, max, step]] of Object.entries(fields)) {
+        const def = abil ? base[f] : kField(base, f), val = src[id] && src[id][f] !== undefined ? src[id][f] : def;
+        const lab = abil ? AF_LABEL[f] : f === 'food' ? (base.u ? 'Food used' : 'Food provided') : f === 'bt' && typeof base.research === 'string' ? 'Research time (s)' : KF_LABEL[f];
+        const inp = h('input', { type: 'number', inputmode: 'decimal', min, max, step, id: 'od-' + f, 'aria-label': tl(lab) }); inp.value = val;
+        const reset = h('button', { class: 'ghost odr', text: '↺', title: tl('Back to default'), 'aria-label': tl('Back to default'), hidden: val === def });
+        // `id` is fixed per drawn form: a late change event (fired as the field loses focus) never lands on another object.
+        const set = v => {
+          if (!ED || ED.map.rules !== r) return;
+          const c = cleanRules({ [abil ? 'a' : 'k']: { [id]: { ...(src[id] || {}), [f]: v } } }), o = (abil ? c.a : c.k)[id];
+          if (o) src[id] = o; else delete src[id];
+          const nv = o && o[f] !== undefined ? o[f] : def; inp.value = nv; reset.hidden = nv === def; row.classList.toggle('mod', nv !== def); ED.save(true);
+          const opt = [...pick.options].find(x => x.value === id); if (opt) opt.textContent = (src[id] ? '● ' : '') + opt.textContent.replace(/^● /, '');
+        };
+        inp.onchange = () => set(inp.value === '' ? def : +inp.value);
+        reset.onclick = () => set(def);
+        const row = h('label', { class: 'odrow' + (val !== def ? ' mod' : '') }, h('span', { text: tl(lab) }), inp, h('span', { class: 'mut oddef', text: tl('Default {n}', { n: def }) }), reset);
+        form.append(row);
+      }
+    };
+    for (const [id, lab] of OD_CATS) bar.append(h('button', { 'data-t': id, role: 'tab', text: tl(lab), onclick: () => { cat = id; cur = null; draw(); } }));
+    pick.onchange = () => { cur = pick.value; draw(); };
+    b.append(h('h2', { text: tl('Object data') }), h('p', { class: 'note', text: tl('Changes apply to this map only, in every game played on it. Descriptions in the game keep the default numbers.') }), bar, pick, form,
+      h('div', { class: 'row', style: 'justify-content:space-between' },
+        h('button', { text: tl('Reset this object'), onclick: () => { delete (cat === 'abil' ? r.a : r.k)[cur]; ED.save(true); draw(); } }),
+        h('button', { class: 'primary', text: tl('Done'), onclick: closeModal })));
+    draw();
+  });
+}
+// Parameters of one placed object (tap it with the Select tool).
+function openObjectProps(o) {
+  const m = ED.map, done = () => { if (!ED || ED.map !== m) return; ED.syncEnts(); ED.palette(); ED.save(true); };
+  modal(b => {
+    const pos = o.t === 'mine' ? m.mines[o.i] : o.t === 'camp' ? m.camps[o.i] : m.starts[o.i];
+    const title = o.t === 'mine' ? tl('Gold mine') : o.t === 'camp' ? tl('Monster camp') : tl('Start location {n}', { n: o.i + 1 });
+    b.append(h('h2', { text: title }), h('p', { class: 'note', text: tl('Position {x}, {y}', { x: pos[0], y: pos[1] }) }));
+    let dataId = 'mine';
+    if (o.t === 'mine') {
+      const inp = h('input', { type: 'number', inputmode: 'numeric', id: 'opGold', min: 100, max: 6300, step: 100 }); inp.value = mineGold(pos);
+      inp.onchange = () => { pos[2] = Math.max(100, Math.min(6300, Math.round((+inp.value || MINE_GOLD) / 100) * 100)); inp.value = pos[2]; done(); };
+      b.append(h('label', { class: 'odrow' }, h('span', { text: tl('Gold in this mine') }), inp, h('span', { class: 'mut oddef', text: tl('Default {n}', { n: MINE_GOLD }) })));
+    } else if (o.t === 'camp') {
+      const seg = h('div', { class: 'seg' }), who = h('p', { class: 'note' });
+      const draw = () => { seg.replaceChildren(...[1, 2, 3].map(l => h('button', { class: 'd' + (l - 1) + (pos[2] === l ? ' on' : ''), text: tl(['Easy camp', 'Medium camp', 'Hard camp'][l - 1]), onclick: () => { pos[2] = l; done(); draw(); } })));
+        who.textContent = tl('Monsters: {list}', { list: CAMPS[pos[2]].map(id => tl(KI[id].name)).join(tl(', ')) }); };
+      draw(); b.append(seg, who); dataId = CAMPS[pos[2]][0];
+    } else {
+      b.append(h('p', {}, h('span', { class: 'sw', style: `display:inline-block;margin-right:6px;background:${TEAM_COLORS[o.i]}` }), tl('{slot} starts here with a town hall, workers and a hero.', { slot: sn(o.i) })));
+      dataId = 'hall';
+    }
+    b.append(h('div', { class: 'row', style: 'justify-content:space-between' },
+      h('button', { class: 'danger', text: tl('Delete'), onclick: () => { (o.t === 'mine' ? m.mines : o.t === 'camp' ? m.camps : m.starts).splice(o.i, 1); done(); closeModal(); } }),
+      h('button', { text: tl('Edit object data'), onclick: () => openObjectData(dataId) }),
+      h('button', { class: 'primary', text: tl('Done'), onclick: closeModal })));
+  });
+}
 $('#eMore').onclick = () => edFold('more');
 $('#eName').addEventListener('change', () => ED && ED.save(true));
 

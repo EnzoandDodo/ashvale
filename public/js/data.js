@@ -112,17 +112,80 @@ export const START_GOLD = [300, 500, 1000, 2000, 5000, 10000];
 export const START_LUMBER = [100, 200, 500, 1000, 2500, 5000];
 export const CAMPS = [null, ['ashwolf', 'ashwolf'], ['ashwolf', 'hexer', 'ashwolf'], ['stonehide', 'hexer', 'hexer']];
 
+// ---------- Per-map object data ----------
+// A map may change the numbers of any unit, building, hero, creep, research or ability. Only fields the
+// object already has can be changed, each within limits (hit points stay under what snapshots can carry).
+// rules = { k: { footman: { hp: 500, gold: 120 } }, a: { clap: { mana: 60 } } }
+export const KFIELDS = {
+  hp: [1, 4000, 1], mana: [0, 1000, 10], armor: [0, 30, 1], dmg: [0, 500, 1], range: [0.3, 12, 0.1], cd: [0.2, 10, 0.05],
+  spd: [0.5, 6, 0.1], sight: [0, 16, 1], gold: [0, 2000, 5], lumber: [0, 2000, 5], bt: [1, 300, 1], food: [0, 50, 1],
+  xp: [0, 500, 5], bounty: [0, 500, 1],
+};
+export const AFIELDS = { mana: [0, 500, 5], cd: [0.5, 120, 0.5], dmg: [0, 1000, 5], heal: [0, 1000, 5], per: [0, 200, 1], radius: [0.5, 12, 0.1], range: [1, 16, 0.5], dur: [0.5, 60, 0.5] };
+export const MINE_GOLD = 6000; // default gold in a mine; snapshots carry up to 6300
+const BASE_K = KINDS.map(k => ({ ...k, cost: k.cost && [...k.cost] }));
+const BASE_A = Object.fromEntries(Object.entries(ABIL).map(([id, a]) => [id, { ...a }]));
+export const kField = (k, f) => f === 'gold' ? (k.cost ? k.cost[0] : undefined) : f === 'lumber' ? (k.cost ? k.cost[1] : undefined) : k[f];
+export const baseKind = id => BASE_K[KI[id].i];
+export const baseAbil = id => BASE_A[id];
+// Fields of a kind / ability that a map may change, with [min, max, step].
+export function kindFields(id) {
+  const b = baseKind(id), out = {};
+  for (const [f, lim] of Object.entries(KFIELDS)) {
+    if (kField(b, f) === undefined) continue;
+    let max = lim[1];
+    if (f === 'hp') max = b.hero ? 2000 : canRank(b) ? 2700 : 4000; // hero levels and veteran ranks add hit points
+    out[f] = [lim[0], max, lim[2]];
+  }
+  return out;
+}
+export function abilFields(id) { const b = baseAbil(id), out = {}; for (const [f, lim] of Object.entries(AFIELDS)) if (b[f] !== undefined) out[f] = lim; return out; }
+const snapTo = (v, [min, max, step]) => { v = Math.min(max, Math.max(min, +v)); return Math.round(Math.round(v / step) * step * 100) / 100; };
+// Clean untrusted rules: unknown objects or fields and values equal to the default are dropped.
+export function cleanRules(r) {
+  const out = { k: {}, a: {} };
+  if (!r || typeof r !== 'object') return out;
+  for (const [kind, src, fieldsOf, base] of [['k', r.k, kindFields, f => id => kField(baseKind(id), f)], ['a', r.a, abilFields, f => id => baseAbil(id)[f]]]) {
+    if (!src || typeof src !== 'object') continue;
+    for (const id of Object.keys(src)) {
+      if (kind === 'k' ? !KI[id] : !BASE_A[id]) continue;
+      const fl = fieldsOf(id), o = {};
+      for (const f of Object.keys(src[id] || {})) { const v = +src[id][f]; if (!fl[f] || !Number.isFinite(v)) continue; const c = snapTo(v, fl[f]); if (c !== base(f)(id)) o[f] = c; }
+      if (Object.keys(o).length) out[kind][id] = o;
+    }
+  }
+  return out;
+}
+export const hasRules = r => !!r && (Object.keys(r.k || {}).length > 0 || Object.keys(r.a || {}).length > 0);
+// Put the game's object data back to the defaults, then apply a map's changes. Called when a game starts.
+export function applyRules(r) {
+  KINDS.forEach((k, i) => { const b = BASE_K[i]; for (const f of Object.keys(KFIELDS)) if (f !== 'gold' && f !== 'lumber') { if (b[f] === undefined) delete k[f]; else k[f] = b[f]; } k.cost = b.cost && [...b.cost]; });
+  for (const id of Object.keys(ABIL)) Object.assign(ABIL[id], BASE_A[id]);
+  const c = cleanRules(r);
+  for (const [id, o] of Object.entries(c.k)) { const k = KI[id]; for (const [f, v] of Object.entries(o)) { if (f === 'gold') k.cost[0] = v; else if (f === 'lumber') k.cost[1] = v; else k[f] = v; } }
+  for (const [id, o] of Object.entries(c.a)) Object.assign(ABIL[id], o);
+}
+const encRules = r => { const c = cleanRules(r), out = []; for (const [p, src] of [['', c.k], ['@', c.a]]) for (const [id, o] of Object.entries(src)) for (const [f, v] of Object.entries(o)) out.push(`${p}${id}.${f}=${v}`); return out.join(';'); };
+const decRules = s => {
+  const r = { k: {}, a: {} };
+  for (const part of String(s || '').split(';').slice(0, 600)) {
+    const m = part.match(/^(@?)([a-z0-9]{1,16})\.([a-z]{1,8})=(-?[0-9]{1,5}(?:\.[0-9]{1,2})?)$/); if (!m) continue;
+    const src = m[1] ? r.a : r.k; (src[m[2]] = src[m[2]] || {})[m[3]] = +m[4];
+  }
+  return cleanRules(r);
+};
+
 // ---------- Map format ----------
-// { name, w, h, tiles: Uint8Array, trees: Set<tileIndex>, mines: [[x,y]], starts: [[x,y]], camps: [[x,y,level]] }
+// { name, w, h, tiles: Uint8Array, trees: Set<tileIndex>, mines: [[x,y,gold]], starts: [[x,y]], camps: [[x,y,level]], rules }
 export function blankMap(size = 48, name = 'Untitled') {
   const w = size, h = size, tiles = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
     if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) tiles[y * w + x] = TILE.ROCK;
-  return { name, w, h, tiles, trees: new Set(), mines: [], starts: [], camps: [] };
+  return { name, w, h, tiles, trees: new Set(), mines: [], starts: [], camps: [], rules: { k: {}, a: {} } };
 }
 export function cloneMap(m) {
   return { name: m.name, w: m.w, h: m.h, tiles: new Uint8Array(m.tiles), trees: new Set(m.trees),
-    mines: m.mines.map(a => [...a]), starts: m.starts.map(a => [...a]), camps: (m.camps || []).map(a => [...a]) };
+    mines: m.mines.map(a => [...a]), starts: m.starts.map(a => [...a]), camps: (m.camps || []).map(a => [...a]), rules: cleanRules(m.rules) };
 }
 const cleanName = s => String(s || 'Untitled').replace(/[|\u0000-\u001f]/g, '').slice(0, 32) || 'Untitled';
 
@@ -136,13 +199,18 @@ export function encodeMap(m) {
   const trees = [...m.trees].sort((a, b) => a - b).map(enc2).join('');
   const pts = a => a.map(([x, y]) => enc1(x) + enc1(y)).join('');
   const camps = (m.camps || []).map(([x, y, l]) => enc1(x) + enc1(y) + Math.max(1, Math.min(3, l))).join('');
-  return ['A2', cleanName(m.name), m.w, m.h, rle, trees, pts(m.mines), pts(m.starts), camps].join('|');
+  const base = [cleanName(m.name), m.w, m.h, rle, trees, pts(m.mines), pts(m.starts), camps];
+  // A3 adds gold per mine and object data; maps without them stay A2 so their codes don't change.
+  const gold = m.mines.map(a => mineGold(a)), rules = encRules(m.rules);
+  if (rules || gold.some(g => g !== MINE_GOLD)) return ['A3', ...base, gold.map(g => enc1(g / 100)).join(''), rules].join('|');
+  return ['A2', ...base].join('|');
 }
-// Untrusted input: validate everything, return null on failure. Accepts A1 (no camps) and A2.
+export const mineGold = a => a[2] >= 100 ? Math.min(6300, Math.round(a[2] / 100) * 100) : MINE_GOLD;
+// Untrusted input: validate everything, return null on failure. Accepts A1 (no camps), A2 and A3.
 export function decodeMap(code) {
   try {
     const p = String(code).trim().split('|');
-    if (!((p[0] === 'A1' && p.length === 8) || (p[0] === 'A2' && p.length === 9))) return null;
+    if (!((p[0] === 'A1' && p.length === 8) || (p[0] === 'A2' && p.length === 9) || (p[0] === 'A3' && p.length === 11))) return null;
     const w = +p[2], h = +p[3];
     if (![32, 48, 64].includes(w) || w !== h) return null;
     const tiles = new Uint8Array(w * h);
@@ -158,7 +226,8 @@ export function decodeMap(code) {
     const pts = s => { const a = []; for (let j = 0; j + 1 < s.length; j += 2) a.push([dec1(s, j) % w, dec1(s, j + 1) % h]); return a; };
     const camps = [];
     if (p[8]) for (let j = 0; j + 2 < p[8].length + 0 && camps.length < 24; j += 3) { const l = +p[8][j + 2]; if (l >= 1 && l <= 3) camps.push([dec1(p[8], j) % w, dec1(p[8], j + 1) % h, l]); }
-    return { name: cleanName(p[1]), w, h, tiles, trees, mines: pts(p[6]).slice(0, 16), starts: pts(p[7]).slice(0, 4), camps };
+    const mines = pts(p[6]).slice(0, 16).map(([x, y], j) => { const g = p[0] === 'A3' ? dec1(p[9], j) * 100 : 0; return [x, y, g >= 100 ? g : MINE_GOLD]; });
+    return { name: cleanName(p[1]), w, h, tiles, trees, mines, starts: pts(p[7]).slice(0, 4), camps, rules: p[0] === 'A3' ? decRules(p[10]) : { k: {}, a: {} } };
   } catch { return null; }
 }
 
