@@ -18,11 +18,14 @@ export class Alerts {
     this.cool.set(ev.key, now);
     if (ev.x != null) this.lastPos = { x: ev.x, z: ev.z, t: now };
     this.history.push({ ...ev, t: now }); if (this.history.length > 30) this.history.shift();
-    if (this.o.settings.alerts === false) return true; // alerts turned off: remember the spot, show and say nothing
-    this.banner(ev);
-    const snd = ev.sound !== undefined ? ev.sound : LEVEL_SOUND[ev.level];
-    if (snd) this.o.play(snd);
-    if (ev.level === 'danger' && this.flash) { this.flash.classList.remove('on'); void this.flash.offsetWidth; this.flash.classList.add('on'); }
+    // Banners (with their chime and the red flash) and the spoken line are switched separately in Settings.
+    // Either way the spot is remembered, so the alert key still jumps there.
+    if (this.o.settings.banners !== false) {
+      this.banner(ev);
+      const snd = ev.sound !== undefined ? ev.sound : LEVEL_SOUND[ev.level];
+      if (snd) this.o.play(snd);
+      if (ev.level === 'danger' && this.flash) { this.flash.classList.remove('on'); void this.flash.offsetWidth; this.flash.classList.add('on'); }
+    }
     this.say(ev.text, ev.prio || 0);
     return true;
   }
