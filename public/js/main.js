@@ -1658,7 +1658,8 @@ $('#eImport').onclick = () => modal(b => {
 $('#ePublish').onclick = () => {
   ED.save(true); const iss = validateMap(ED.map); if (iss.length) return toast(tl(iss[0]));
   modal(b => b.append(h('h2', { text: tl('Publish to the map library') }), h('p', { text: tl('“{name}” will be visible to everyone who signs in on this site, with your name as the author.', { name: ED.map.name }) }),
-    h('div', { class: 'row' }, h('button', { class: 'primary', text: tl('Publish'), onclick: async () => { try { await WEB.maps.publish(ED.map, encodeMap(ED.map)); toast(tl('Published')); closeModal(); } catch { toast(tl('Publishing failed')); } } }), h('button', { text: tl('Cancel'), onclick: closeModal }))));
+    h('p', { class: 'note', text: tl('If you already published a map with this name, it is replaced by this one.') }),
+    h('div', { class: 'row' }, h('button', { class: 'primary', text: tl('Publish'), onclick: async () => { try { const r = await WEB.maps.publish(ED.map, encodeMap(ED.map)); toast(tl(r && r.replaced ? 'Published: your older map with this name was replaced' : 'Published')); closeModal(); } catch { toast(tl('Publishing failed')); } } }), h('button', { text: tl('Cancel'), onclick: closeModal }))));
 };
 $('#eLib').onclick = () => openLibrary((m, code) => { const dm = decodeMap(code); if (dm) new Editor(dm); });
 $('#eTest').onclick = () => { ED.save(true); const iss = validateMap(ED.map); if (iss.length) return toast(tl(iss[0])); const m = cloneMap(ED.map); startLocal(m, m.starts.length >= 4 ? 'coop' : 'duel', settings.pick, settings.fog); };
