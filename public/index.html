@@ -64,6 +64,9 @@ label{color:var(--mut);font-size:14px}
 .brand{align-self:flex-end;max-width:520px;pointer-events:none}
 .brand h1{font-size:clamp(44px,7vw,84px);letter-spacing:.02em;text-shadow:0 4px 24px rgba(0,0,0,.8)}
 .brand p{font-size:19px;color:#e6dcc5;margin:10px 0 0;text-shadow:0 2px 10px #000}
+.brand .ver{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--mut,#b9b2a0)}
+.brand .vernew{min-height:30px;padding:2px 12px;font-size:13px;border-radius:20px;color:#1b1407;background:var(--gold);border:0;font-weight:700;cursor:pointer;animation:verpulse 1.6s ease-in-out infinite}
+@keyframes verpulse{50%{filter:brightness(1.25)}}
 .brand .badge{margin-top:16px;display:inline-block;font-size:13px;color:var(--gold);border:1px solid var(--edge2);border-radius:20px;padding:3px 12px;background:rgba(0,0,0,.45)}
 .menu{align-self:center;width:min(380px,100%);padding:22px;display:flex;flex-direction:column;gap:12px}
 .who{display:flex;gap:12px;align-items:center;padding-bottom:14px;border-bottom:1px solid #3d3a33}
@@ -338,6 +341,7 @@ button.danger{border-color:#b04a3a;color:#ffb3a3}
     <h1 data-i18n="Ashvale">Ashvale</h1>
     <p data-i18n="Real-time strategy for 1–4 players. Gather gold and lumber, raise an army, lead your hero.">Real-time strategy for 1–4 players. Gather gold and lumber, raise an army, lead your hero.</p>
     <span class="badge" id="gpu">Starting renderer…</span>
+    <div class="ver"><span id="verNo"></span><button id="verNew" class="vernew" hidden></button></div>
   </div>
   <div class="menu panel">
     <div class="who" id="who"><img id="avatar" alt=""><div style="flex:1"><b id="whoName">Loading account…</b><span id="whoLine">Checking sign-in</span></div><button class="ghost" id="bSignOut" hidden style="min-height:36px;padding:0 10px" data-i18n="Sign out">Sign out</button></div>

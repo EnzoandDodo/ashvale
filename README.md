@@ -81,3 +81,5 @@ Room rules enforced by the server: at most 12 people per room, messages up to 64
 ## Updating the game
 
 Edit the files in `public/` and publish them again. The game code is shared with the claude.ai version, which uses `window.claude` when it's present and runs offline-only when it isn't.
+
+Raise `VERSION` in `public/js/version.js` with every change you publish (for example `1.1.0` → `1.2.0`). The title screen shows it, an open page tells the player when the site has a newer one, and online rooms only seat players on the same version, telling the others to refresh.
