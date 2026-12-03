@@ -7,7 +7,7 @@ import { FX, makeCloudTex } from './fx.js';
 import { MODELS, CAP, CRITTERS, METAL, AXIS, T, pivots, SCAFFOLD, RUBBLE } from './models.js';
 const CREEP = 5, NEUTRAL = 4;
 const hitName = k => k.b ? 'hitBuilding' : (k.armor >= 2 || k.hero || k.id === 'stonehide') ? 'hitMetal' : 'hitFlesh';
-const shotName = k => k.role === 'tower' ? 'tower' : k.id === 'spearman' ? 'throw' : (k.id === 'hexer' || k.id === 'sage' || k.id === 'seer' || k.id === 'priest') ? 'magic' : 'bow';
+const shotName = k => k.role === 'tower' ? 'tower' : k.id === 'spearman' ? 'throw' : (k.id === 'hexer' || k.id === 'sage' || k.id === 'seer' || k.id === 'priest' || k.id === 'mender') ? 'magic' : 'bow';
 const dieName = k => k.b ? 'collapse' : (k.id === 'ashwolf' || k.id === 'spiritwolf') ? 'dieBeast' : k.id === 'stonehide' ? 'dieStone' : 'dieHuman';
 
 const PI = Math.PI;
@@ -28,6 +28,7 @@ const PROJ = {
   seer: { c: [1.1, 3.2, 1.5], L: [0.4, 1, 0.55], s: 0.3 },
   hexer: { c: [2.3, 0.8, 3.4], L: [0.7, 0.3, 1], s: 0.27 },
   priest: { c: [2.6, 2.6, 2.0], L: [0.9, 0.9, 0.7], s: 0.22 },
+  mender: { c: [1.4, 2.8, 1.0], L: [0.5, 1.0, 0.4], s: 0.22 },
 };
 // Weapon trails for heroes; everyone else gets a faint grey streak.
 const TRAIL = { warden: [1.2, 1.5, 2.1], reaver: [2.2, 0.8, 0.35] };
@@ -1029,7 +1030,7 @@ export class View {
       if (e.swingT > 0) { e.swingT += dt / 0.38; if (e.swingT >= 1) e.swingT = 0; }
       if (e.flash > 0) e.flash = Math.max(0, e.flash - dt * 6);
       const moving = e.spd > 0.4 ? 1 : 0, an = this.an;
-      const caster = k.proj && (k.hero || k.id === 'hexer' || k.id === 'priest'), bow = k.proj && !caster && k.id !== 'spearman', beast = !!(this.km[e.k].model.piv && this.km[e.k].model.piv.jaw);
+      const caster = k.proj && (k.hero || k.id === 'hexer' || k.id === 'priest' || k.id === 'mender'), bow = k.proj && !caster && k.id !== 'spearman', beast = !!(this.km[e.k].model.piv && this.km[e.k].model.piv.jaw);
       const leg = Math.sin(e.walk) * (beast ? 0.85 : k.hero ? 0.6 : 0.7) * moving, bob = Math.abs(Math.sin(e.walk)) * (beast ? 0.07 : 0.05) * moving;
       let swing = 0, armL = 0, head = 0, headX = 0, jaw = 0, tilt = 0, lunge = 0, roll = 0, breathe = 0;
       if (!k.b) {

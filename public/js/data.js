@@ -23,7 +23,7 @@ export const CREEP = 5, NEUTRAL = 4;
 
 export const FACTIONS = [
   { id: 'crown', name: 'Ashvale Crown', hall: 'hall', barracks: 'barracks', farm: 'farm', tower: 'tower', forge: 'forge', worker: 'worker', melee: 'footman', ranged: 'archer', healer: 'priest', heroes: ['warden', 'sage'] },
-  { id: 'thorn', name: 'Thornwild Clans', hall: 'lodge', barracks: 'warcamp', farm: 'burrow', tower: 'spire', forge: 'bonecraft', worker: 'gatherer', melee: 'brute', ranged: 'spearman', heroes: ['reaver', 'seer'] },
+  { id: 'thorn', name: 'Thornwild Clans', hall: 'lodge', barracks: 'warcamp', farm: 'burrow', tower: 'spire', forge: 'bonecraft', worker: 'gatherer', melee: 'brute', ranged: 'spearman', healer: 'mender', heroes: ['reaver', 'seer'] },
 ];
 FACTIONS.forEach(f => { f.build = [f.hall, f.barracks, f.farm, f.tower, f.forge]; });
 export const HEROES = ['warden', 'sage', 'reaver', 'seer'];
@@ -43,7 +43,7 @@ export const KINDS = [
   { id: 'archer', role: 'ranged', name: 'Archer', u: 1, r: 0.36, hp: 300, armor: 0, spd: 2.8, dmg: 16, range: 5.5, cd: 1.5, proj: 1, cost: [130, 10], food: 2, bt: 15, sight: 8, xp: 30, desc: 'Ranged attacker.' },
   // ---- Thornwild Clans ----
   { id: 'lodge', role: 'hall', name: 'Great Lodge', b: 1, size: 3, hp: 1600, armor: 4, cost: [300, 150], bt: 45, food: 10, trains: ['gatherer'], drop: 1, sight: 10, desc: 'Trains gatherers. Resources are dropped here. +10 food.' },
-  { id: 'warcamp', role: 'barracks', name: 'War Camp', b: 1, size: 3, hp: 1100, armor: 4, cost: [170, 50], bt: 28, trains: ['brute', 'spearman'], sight: 7, desc: 'Trains Brutes and Spearthrowers.' },
+  { id: 'warcamp', role: 'barracks', name: 'War Camp', b: 1, size: 3, hp: 1100, armor: 4, cost: [170, 50], bt: 28, trains: ['brute', 'spearman', 'mender'], sight: 7, desc: 'Trains Brutes, Spearthrowers and Grove Menders.' },
   { id: 'burrow', role: 'farm', name: 'Burrow', b: 1, size: 2, hp: 550, armor: 3, cost: [90, 20], bt: 16, food: 15, sight: 6, desc: 'Raises your food limit by 15.' },
   { id: 'spire', role: 'tower', name: 'Thorn Spire', b: 1, size: 2, hp: 520, armor: 4, cost: [80, 70], bt: 22, dmg: 16, range: 6.5, cd: 1.3, proj: 1, sight: 10, desc: 'Hurls thorns at nearby enemies.' },
   { id: 'bonecraft', role: 'forge', name: 'Bonecraft Hut', b: 1, size: 2, hp: 650, armor: 4, cost: [140, 80], bt: 25, research: 1, sight: 6, desc: 'Researches weapon and armor upgrades for warriors.' },
@@ -70,6 +70,9 @@ export const KINDS = [
   // ---- added later (kept at the end so earlier kinds keep their numbers) ----
   // Priest: a little weaker than the Archer, and heals the most hurt ally nearby every few seconds by itself.
   { id: 'priest', role: 'healer', name: 'Priest', u: 1, r: 0.36, hp: 260, armor: 0, spd: 2.7, dmg: 10, range: 5, cd: 1.7, proj: 1, cost: [140, 30], food: 2, bt: 18, sight: 8, xp: 30,
+    heal: 25, hcd: 2.5, hrange: 5.5, desc: 'Heals the most hurt ally nearby every few seconds. Weak ranged attack.' },
+  // Grove Mender: the Thornwild healer, a little weaker than the Spearthrower, heals like the Priest.
+  { id: 'mender', role: 'healer', name: 'Grove Mender', u: 1, r: 0.37, hp: 280, armor: 0, spd: 2.6, dmg: 12, range: 4.5, cd: 1.8, proj: 1, cost: [145, 30], food: 2, bt: 18, sight: 8, xp: 30,
     heal: 25, hcd: 2.5, hrange: 5.5, desc: 'Heals the most hurt ally nearby every few seconds. Weak ranged attack.' },
 ];
 export const KI = {};

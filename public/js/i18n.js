@@ -282,5 +282,5 @@ const ZH = {
   'Computer heroes': '電腦的英雄', '{slot} · ally': '{slot} · 盟友', '{slot} · enemy': '{slot} · 敵人',
   'Wild Renewal': '荒野回春', 'Heals the Thornseer and nearby allied units.': '治療荊棘先知與附近的友方單位。', 'Hero ability 4 (Thornseer)': '英雄技能 4（荊棘先知）',
   'Priest': '牧師', 'Heals the most hurt ally nearby every few seconds. Weak ranged attack.': '每隔幾秒自動治療附近傷勢最重的友軍。遠程攻擊較弱。',
-  'Train Priest': '訓練牧師', 'Trains Footmen, Archers and Priests.': '訓練步兵、弓箭手和牧師。', 'Healing per heal': '每次治療量', 'Seconds between heals': '治療間隔（秒）', 'Healing range': '治療距離',
+  'Train Priest': '訓練牧師', 'Grove Mender': '林癒者', 'Train Grove Mender': '訓練林癒者', 'Train Priest / Grove Mender': '訓練牧師 / 林癒者', 'Trains Brutes, Spearthrowers and Grove Menders.': '訓練蠻兵、擲矛手與林癒者。', 'Trains Footmen, Archers and Priests.': '訓練步兵、弓箭手和牧師。', 'Healing per heal': '每次治療量', 'Seconds between heals': '治療間隔（秒）', 'Healing range': '治療距離',
 };
