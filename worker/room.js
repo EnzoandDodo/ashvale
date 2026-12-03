@@ -24,6 +24,9 @@ export class Room {
   }
 
   async fetch(req) {
+    // Internal only (the Worker never forwards this path from a browser): who is in the room,
+    // used to check that every player of a ranked match is really here.
+    if (new URL(req.url).pathname === '/members') return Response.json({ by: this.list(null).map(p => p.by).filter(Boolean) });
     const socks = this.ctx.getWebSockets();
     if (socks.length >= MAX_PEERS) return new Response('room full', { status: 429 });
     const uid = req.headers.get(UID_HEADER), guest = new URL(req.url).searchParams.get('by');

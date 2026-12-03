@@ -1,6 +1,6 @@
 # Ashvale — website edition (Phase 3)
 
-The same game as the claude.ai version, as a static website. The website plays against the computer and includes the map editor. When it is hosted on Cloudflare (see below), it also has online rooms: host a game, send friends the room code, and they join. Players can join as guests or sign in with Google so the lobby shows their name. The shared map library and the ranked ladder have been removed.
+The same game as the claude.ai version, as a static website. The website plays against the computer and includes the map editor. When it is hosted on Cloudflare (see below), it also has online rooms: host a game, send friends the room code, and they join. Players can join as guests or sign in with Google so the lobby shows their name. Signed-in players also get the shared **map library** (publish maps from the editor, play other people's maps) and the **ranked ladder**. The shared map library and the ranked ladder have been removed.
 
 - **Music and sound effects**: an adaptive soundtrack per faction and a sound for every game event, generated in the browser (no audio files).
 - **Immersive 3D (Three.js, WebGPU with WebGL 2 fallback)**: drifting cloud shadows, sun shafts, swaying grass and trees, a forest beyond the map edge, glowing windows, crystals and staffs, chimney smoke and burning buildings. Attacks carry light: glowing bolts with trails that light the ground, weapon trails, hit sparks and spell flashes. Turn off *Glow and light effects* in Settings on slower tablets.
@@ -17,6 +17,9 @@ public/                 the website (static files, no build step)
 worker/index.js         Cloudflare Worker: serves public/ and routes /api/
 worker/room.js          one Durable Object per online room
 worker/auth.js          Google sign-in; users and sessions in D1
+worker/maps.js          shared map library
+worker/ladder.js        ranked ladder (ratings computed on the server)
+worker/db.js            D1 schema, created on first use
 wrangler.jsonc          Cloudflare settings
 ```
 
@@ -59,6 +62,13 @@ Without this the site works with guests only. To turn it on:
 The D1 database `ashvale` is created automatically on the first deploy and the Worker creates its tables on first use. It stores each player's Google display name and picture URL, an opaque user id, and sign-in sessions. No email address is requested or stored.
 
 For local testing, put fake values in a `.dev.vars` file (git-ignored) and run `npx wrangler dev`.
+
+### Map library and ranked ladder
+
+Both turn on together with Google sign-in.
+
+- **Map library**: the server decodes and re-encodes every published map with the game's own map code, so only valid maps are stored and the listed name and size always match the map. Up to 20 maps per player per day; only the author can delete a map; play counts count each signed-in player once.
+- **Ranked ladder**: tick *Ranked match* in the lobby (signed-in players only, no computers). When the game starts, the host registers the match and the server checks that every listed player is connected to that room. When it ends, each player reports the winner; once every report agrees, the server computes Elo (start 1200, K = 32, team averages, ±1 to ±48) and applies it once, in one transaction. Browsers never write ratings. Players who all collude can still agree on a fake result, and a player who quits before the end voids the match instead of losing it.
 
 Room rules enforced by the server: at most 12 people per room, messages up to 64 KB, 150 messages per second per person, only one host per room code (another player can take over only after the host leaves), and connections that stop pinging for 30 seconds are dropped.
 

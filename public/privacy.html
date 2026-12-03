@@ -44,6 +44,11 @@
   <tr><td>首次與最近登入時間</td><td>維護帳號資料</td></tr>
   <tr><td>登入 session</td><td>讓您保持登入狀態，最長 30 天；資料庫只保存它的雜湊值</td></tr>
 </table>
+<h3>地圖庫與積分天梯</h3>
+<ul>
+  <li><strong>發布的地圖</strong>：地圖內容、名稱和作者會公開給所有人瀏覽，並記錄哪些登入玩家玩過（用來計算遊玩次數）。作者可以隨時刪除自己的地圖。</li>
+  <li><strong>積分賽</strong>：您的積分、勝場和場數會顯示在公開的天梯上；每場積分賽會保存參賽者、隊伍、各自回報的勝方和積分變化。</li>
+</ul>
 <p>我們只向 Google 要求基本的 <code>openid</code> 和 <code>profile</code> 權限，<strong>不會取得您的 email 地址</strong>，也不會讀取您 Google 帳號裡的任何其他資料。</p>
 
 <h3>Cookie 與瀏覽器儲存</h3>
@@ -69,7 +74,7 @@
 <ul>
   <li><strong>登出</strong>：會刪除伺服器上的登入 session 和您瀏覽器中的登入 cookie。</li>
   <li><strong>撤銷授權</strong>：到 <a href="https://myaccount.google.com/connections" rel="noopener">Google 帳戶的第三方連結</a>移除 Ashvale。</li>
-  <li><strong>刪除帳號資料</strong>：請在 <a href="https://github.com/EnzoandDodo/ashvale/issues" rel="noopener">GitHub Issues</a> 提出要求，我們會刪除您的名稱、頭像網址和所有 session。</li>
+  <li><strong>刪除帳號資料</strong>：請在 <a href="https://github.com/EnzoandDodo/ashvale/issues" rel="noopener">GitHub Issues</a> 提出要求，我們會刪除您的名稱、頭像網址、所有 session，以及您的天梯紀錄和發布的地圖。</li>
   <li><strong>清除本機資料</strong>：清除瀏覽器的網站資料即可。</li>
 </ul>
 
@@ -93,6 +98,11 @@
   <tr><td>First and latest sign-in time</td><td>Account upkeep</td></tr>
   <tr><td>Sign-in session</td><td>Keeps you signed in for up to 30 days; only a hash of it is stored</td></tr>
 </table>
+<h3>Map library and ranked ladder</h3>
+<ul>
+  <li><strong>Published maps</strong>: the map, its name and its author are public to everyone, and we record which signed-in players played it (for the play count). Authors can delete their maps at any time.</li>
+  <li><strong>Ranked matches</strong>: your rating, wins and games appear on the public ladder; for each ranked match we keep the players, teams, the winner each player reported and the rating changes.</li>
+</ul>
 <p>We only ask Google for the basic <code>openid</code> and <code>profile</code> scopes. <strong>We do not receive your email address</strong> or read anything else in your Google account.</p>
 
 <h3>Cookies and browser storage</h3>
@@ -118,7 +128,7 @@
 <ul>
   <li><strong>Sign out</strong>: deletes your session on the server and the session cookie in your browser.</li>
   <li><strong>Revoke access</strong>: remove Ashvale under <a href="https://myaccount.google.com/connections" rel="noopener">third-party connections in your Google Account</a>.</li>
-  <li><strong>Delete your account data</strong>: ask on <a href="https://github.com/EnzoandDodo/ashvale/issues" rel="noopener">GitHub Issues</a> and we will delete your name, picture URL and all sessions.</li>
+  <li><strong>Delete your account data</strong>: ask on <a href="https://github.com/EnzoandDodo/ashvale/issues" rel="noopener">GitHub Issues</a> and we will delete your name, picture URL, all sessions, your ladder record and your published maps.</li>
   <li><strong>Clear local data</strong>: clear this site's data in your browser.</li>
 </ul>
 

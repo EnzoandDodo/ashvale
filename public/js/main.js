@@ -1277,12 +1277,12 @@ $('#bStart').onclick = () => {
   if (server.ranked && rankedProblem()) return toast(rankedProblem());
   const players = server.slots.map((s, i) => ({ uid: s.by, team: s.team, i })).filter(p => server.slots[p.i].t === 'h');
   const slots = server.start(); startGame('host', map, slots, 0, server.fog, server.ranked, { gold: server.sg, lumber: server.sl, diff: server.diff });
-  if (server.ranked && WEB) WEB.ladder.createMatch(server.sid, players, map.name).catch(() => toast(tl('Could not record the ranked match')));
+  if (server.ranked && WEB) WEB.ladder.createMatch(server.sid, players, map.name, server.code).catch(() => toast(tl('Could not record the ranked match')));
 };
 function rankedProblem() {
   const act = server.slots.filter((s, i) => (s.t === 'h' || s.t === 'a') && i < (server.maxSlots || 4));
   if (act.some(s => s.t === 'a')) return tl('Ranked matches are for players only. Close the computer slots.');
-  if (act.some(s => !s.by)) return tl('Every player must be signed in for a ranked match.');
+  if (act.some(s => !/^u[0-9a-f]{20}$/.test(s.by || ''))) return tl('Every player must be signed in for a ranked match.');
   if (new Set(act.map(s => s.team)).size < 2) return tl('Ranked matches need at least two teams.');
   return '';
 }
