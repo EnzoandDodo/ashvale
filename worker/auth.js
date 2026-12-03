@@ -7,6 +7,8 @@
 //
 // Needs two Worker secrets: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (see README).
 
+import { ensureSchema, json, USER_ID } from './db.js';
+
 const SESSION_COOKIE = 'ashvale_session';
 const STATE_COOKIE = 'ashvale_oauth';
 const SESSION_DAYS = 30;
@@ -14,21 +16,6 @@ const GOOGLE_AUTH = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN = 'https://oauth2.googleapis.com/token';
 
 export const authConfigured = env => !!(env.DB && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
-
-// ---------- database ----------
-let schemaReady = false;
-export async function ensureSchema(db) {
-  if (schemaReady) return;
-  await db.batch([
-    db.prepare(`CREATE TABLE IF NOT EXISTS users (
-      id TEXT PRIMARY KEY, name TEXT NOT NULL, avatar TEXT NOT NULL DEFAULT '',
-      created_at INTEGER NOT NULL, last_login INTEGER NOT NULL)`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS sessions (
-      token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL)`),
-    db.prepare('CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id)'),
-  ]);
-  schemaReady = true;
-}
 
 // ---------- helpers ----------
 const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -50,7 +37,6 @@ const redirect = (to, setCookies = []) => {
   for (const c of setCookies) h.append('Set-Cookie', c);
   return new Response(null, { status: 302, headers: h });
 };
-const json = (obj, init = {}) => Response.json(obj, { ...init, headers: { 'Cache-Control': 'no-store', ...(init.headers || {}) } });
 // Stable, opaque user id derived from the Google account id (the raw Google id is not stored).
 export const userIdFor = async sub => 'u' + (await sha256hex('google:' + sub)).slice(0, 20);
 const cleanName = s => String(s || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40) || 'Player';
@@ -138,7 +124,7 @@ export async function handleAuth(req, env, url) {
 
 // Public profiles (name and picture) for a list of user ids, as used by the lobby.
 export async function handleUsers(req, env, url) {
-  const ids = [...new Set((url.searchParams.get('ids') || '').split(','))].filter(id => /^u[0-9a-f]{20}$/.test(id)).slice(0, 20);
+  const ids = [...new Set((url.searchParams.get('ids') || '').split(','))].filter(id => USER_ID.test(id)).slice(0, 20);
   if (!authConfigured(env) || !ids.length) return json({ users: {} });
   await ensureSchema(env.DB);
   const { results } = await env.DB.prepare(`SELECT id, name, avatar FROM users WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all();
