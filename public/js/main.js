@@ -1393,17 +1393,17 @@ function renderLobby() {
 const isObjTool = t => t === 'mine' || t === 'unmine' || t === 'uncamp' || /^[sc][0-9]$/.test(t);
 const ETOOLS = [
   ['Terrain', [['t0', 'Grass', TILES[0].col], ['t1', 'Dirt', TILES[1].col], ['t2', 'Cobble', TILES[2].col], ['t3', 'Water', TILES[3].col], ['t4', 'Rock', TILES[4].col]]],
-  ['Objects', [['tree', 'Trees', '#2f5d2a'], ['untree', 'Clear trees', '#6b4a2a'], ['mine', 'Gold mine', '#ffd34d'], ['unmine', 'Remove mine', '#7a6e5e']]],
+  ['Objects', [['tree', 'Trees', '#2f5d2a'], ['untree', 'Clear trees', '#6b4a2a'], ['mine', 'Gold mine', '#ffd34d']]],
   ['Start locations', TEAM_COLORS.slice(0, 4).map((c, i) => ['s' + i, SLOT_NAMES[i], c])],
-  ['Monster camps', [['c1', 'Easy camp', '#c9a45a'], ['c2', 'Medium camp', '#d87a3a'], ['c3', 'Hard camp', '#c0392b'], ['uncamp', 'Remove camp', '#7a6e5e']]],
+  ['Monster camps', [['c1', 'Easy camp', '#c9a45a'], ['c2', 'Medium camp', '#d87a3a'], ['c3', 'Hard camp', '#c0392b']]],
   ['Brush', [['b1', 'Small', ''], ['b2', 'Medium', ''], ['b3', 'Large', '']]],
-  ['Edit', [['pick', 'Select object', '#d9d2bf'], ['hand', 'Pan (touch)', '']]],
+  ['View', [['hand', 'Pan (touch)', '']]],
 ];
 class Editor {
   constructor(map) {
     if (server || conn) leave();
     G = null; tickFn = null; ED = this; applyRules(null);
-    this.map = cloneMap(map); this.tool = 't0'; this.brush = 1; this.last = null; this.dirtyT = false; this.dirtyTr = false; this.tT = 0;
+    this.map = cloneMap(map); this.tool = 'pick'; this.sel = null; this.brush = 1; this.last = null; this.dirtyT = false; this.dirtyTr = false; this.tT = 0;
     view.reset(); view.setMap(this.map); view.mySlot = 0; view.teams = [1, 2, 3, 4];
     view.maxD = 90; view.centerOn(this.map.w / 2, this.map.h / 2 - 1, true); view.cam.td = view.cam.d = this.map.w * 1.15;
     this.syncEnts(); this.palette(); $('#eName').value = mapName(this.map.name); showScreen('editor');
@@ -1416,14 +1416,19 @@ class Editor {
       p.append(h('h3', { text: tl(title) })); const g = h('div', { class: 'tools' });
       for (const [id, label, col] of list) {
         const b = h('button', { 'data-t': id }, col ? h('span', { class: 'sw', style: `background:${col}` }) : null, tl(label));
-        b.onclick = () => { if (id[0] === 'b') this.brush = +id[1]; else this.tool = id; this.palette(); edFold(); };
+        // Picking the active tool again puts it down: back to selecting objects on the map.
+        b.onclick = () => { if (id[0] === 'b') this.brush = +id[1]; else this.setTool(id === this.tool ? 'pick' : id); this.palette(); edFold(); };
         if (id === this.tool || id === 'b' + this.brush) b.classList.add('on');
         g.append(b);
       }
       p.append(g);
     }
-    const cur = ETOOLS.flatMap(t => t[1]).find(t => t[0] === this.tool) || ['', '', ''];
-    $('#eTool').replaceChildren(cur[2] ? h('span', { class: 'sw', style: `background:${cur[2]}` }) : null, tl(cur[1]), this.tool === 'hand' || this.tool === 'pick' || (isObjTool(this.tool) && this.tool !== 'tree') ? '' : ' · ' + tl(['Small', 'Medium', 'Large'][this.brush - 1]), ' ▾');
+    const cur = ETOOLS.flatMap(t => t[1]).find(t => t[0] === this.tool);
+    // Bottom-left button: with a tool in hand it shows that tool and a second tap puts it down; with none it opens the tools.
+    $('#eTool').replaceChildren(...(!cur ? [tl('Tools'), ' ▾'] : [cur[2] ? h('span', { class: 'sw', style: `background:${cur[2]}` }) : null, tl(cur[1]),
+      this.tool === 'hand' || isObjTool(this.tool) ? '' : ' · ' + tl(['Small', 'Medium', 'Large'][this.brush - 1]), ' ✕']));
+    $('#eTool').setAttribute('aria-label', cur ? tl('Put down {tool}', { tool: tl(cur[1]) }) : tl('Tools'));
+    this.renderSel();
     p.append(h('p', { class: 'note', text: tl('{w} × {h} · {s} starts · {m} mines · {c} camps · {t} trees', { w: this.map.w, h: this.map.h, s: this.map.starts.length, m: this.map.mines.length, c: this.map.camps.length, t: this.map.trees.size }) }));
   }
   syncEnts() {
@@ -1464,7 +1469,8 @@ class Editor {
   }
   hoverAt(sx, sy) {
     const t = this.tileAt(sx, sy); if (!t) return view.setGhost([]);
-    if (this.tool === 'hand' || this.tool === 'pick') return view.setGhost([]);
+    if (this.tool === 'pick') return; // the selected object's outline stays
+    if (this.tool === 'hand') return view.setGhost([]);
     if (this.tool[0] === 'c' && this.tool.length === 2) { const ok = this.campOk(t[0], t[1]); const g = []; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) g.push([t[0] + x, t[1] + y, ok]); return view.setGhost(g); }
     if (this.tool === 'mine' || this.tool[0] === 's') { const ok = this.footOk(t[0], t[1], this.tool[0] === 's' ? +this.tool[1] : -1); const g = []; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) g.push([t[0] + x, t[1] + y, ok]); return view.setGhost(g); }
     view.setGhost(this.brushTiles(t[0], t[1]).map(([x, y]) => [x, y, true]));
@@ -1517,10 +1523,37 @@ class Editor {
     i = m.camps.findIndex(near); if (i >= 0) return { t: 'camp', i };
     return null;
   }
+  setTool(id) { this.tool = id; this.select(null); }
+  // Tap an object to select it, tap it again (or empty ground) to let go.
   pickAt(sx, sy) {
     const t = this.tileAt(sx, sy), o = t && this.objectAt(t[0], t[1]);
-    if (!o) return toast(tl('Tap a start location, gold mine or monster camp'));
-    audio.play('ui'); openObjectProps(o);
+    const same = o && this.sel && o.t === this.sel.t && o.i === this.sel.i;
+    this.select(same ? null : o); if (o && !same) audio.play('ui');
+  }
+  selPos(o = this.sel) { return o && (o.t === 'mine' ? this.map.mines : o.t === 'camp' ? this.map.camps : this.map.starts)[o.i]; }
+  select(o) {
+    this.sel = o && this.selPos(o) ? o : null;
+    const pos = this.selPos(), g = [];
+    if (pos) for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) g.push([pos[0] + x, pos[1] + y, true]);
+    view.setGhost(g); this.renderSel();
+  }
+  removeSel() {
+    const o = this.sel; if (!this.selPos(o)) return;
+    (o.t === 'mine' ? this.map.mines : o.t === 'camp' ? this.map.camps : this.map.starts).splice(o.i, 1);
+    this.select(null); this.syncEnts(); this.palette(); this.save(true); audio.play('thump');
+  }
+  // The selected map object, bottom left: what it is, its settings and Remove.
+  renderSel() {
+    const bar = $('#eSel'), o = this.sel, pos = this.selPos(o);
+    $('#editor').classList.toggle('hassel', !!pos);
+    if (!pos) { bar.hidden = true; bar.replaceChildren(); return; }
+    const name = o.t === 'mine' ? tl('Gold mine') + ' · ' + mineGold(pos) : o.t === 'camp' ? tl(['Easy camp', 'Medium camp', 'Hard camp'][pos[2] - 1]) : tl('Start location {n}', { n: o.i + 1 });
+    const col = o.t === 'mine' ? '#ffd34d' : o.t === 'camp' ? ['#c9a45a', '#d87a3a', '#c0392b'][pos[2] - 1] : TEAM_COLORS[o.i];
+    bar.hidden = false;
+    bar.replaceChildren(
+      h('button', { class: 'ghost esname', title: tl('Deselect'), 'aria-label': tl('Deselect'), onclick: () => this.select(null) }, h('span', { class: 'sw', style: `background:${col}` }), name, ' ✕'),
+      h('button', { id: 'eSelProps', text: tl('Settings'), onclick: () => openObjectProps(o) }),
+      h('button', { id: 'eSelDel', class: 'danger', text: tl('Remove'), onclick: () => this.removeSel() }));
   }
   clearTrees(tx, ty, r) { const m = this.map; for (let y = ty - r; y <= ty + r; y++) for (let x = tx - r; x <= tx + r; x++) if (m.trees.delete(y * m.w + x)) this.dirtyTr = true; }
   endStroke() { this.last = null; this.flush(true); this.palette(); this.save(true); }
@@ -1572,7 +1605,7 @@ function edFold(which) {
   const ed = $('#editor');
   for (const [k, btn] of [['pal', '#eTool'], ['more', '#eMore']]) { const on = k === which && !ed.classList.contains(k); ed.classList.toggle(k, on); $(btn).setAttribute('aria-expanded', on); }
 }
-$('#eTool').onclick = () => edFold('pal');
+$('#eTool').onclick = () => { if (ED && ED.tool !== 'pick') { ED.setTool('pick'); ED.palette(); edFold(); } else edFold('pal'); };
 
 // ---------- object data (per-map numbers for every unit, building, hero, creep, research and ability) ----------
 const OD_CATS = [
@@ -1634,9 +1667,9 @@ function openObjectData(start, back) {
     draw();
   });
 }
-// Parameters of one placed object (tap it with the Select tool).
+// Settings of one placed object (select it on the map, then Settings).
 function openObjectProps(o) {
-  const m = ED.map, done = () => { if (!ED || ED.map !== m) return; ED.syncEnts(); ED.palette(); ED.save(true); };
+  const m = ED.map, done = () => { if (!ED || ED.map !== m) return; ED.syncEnts(); ED.palette(); ED.save(true); ED.renderSel(); };
   modal(b => {
     const pos = o.t === 'mine' ? m.mines[o.i] : o.t === 'camp' ? m.camps[o.i] : m.starts[o.i];
     const title = o.t === 'mine' ? tl('Gold mine') : o.t === 'camp' ? tl('Monster camp') : tl('Start location {n}', { n: o.i + 1 });
@@ -1657,7 +1690,7 @@ function openObjectProps(o) {
       dataId = 'hall';
     }
     b.append(h('div', { class: 'row', style: 'justify-content:space-between' },
-      h('button', { class: 'danger', text: tl('Delete'), onclick: () => { (o.t === 'mine' ? m.mines : o.t === 'camp' ? m.camps : m.starts).splice(o.i, 1); done(); closeModal(); } }),
+      h('button', { class: 'danger', text: tl('Remove'), onclick: () => { if (ED && ED.map === m) { ED.select(o); ED.removeSel(); } closeModal(); } }),
       h('button', { text: tl('Edit object data'), onclick: () => openObjectData(dataId, () => openObjectProps(o)) }),
       h('button', { class: 'primary', text: tl('Done'), onclick: closeModal })));
   });

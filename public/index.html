@@ -218,6 +218,10 @@ body.tablet .cmd svg{width:30px;height:30px}
 #ehint{position:fixed;left:220px;bottom:12px;padding:8px 12px;font-size:14px;color:var(--mut)}
 @media(max-width:640px){#epal{width:150px}#ehint{display:none}}
 #eTool,#eMore{display:none}
+#eSel{position:fixed;left:220px;bottom:12px;display:flex;gap:6px;align-items:center;padding:5px;pointer-events:auto;z-index:3}
+#eSel button{min-height:38px;padding:0 12px}
+#eSel .esname{display:flex;align-items:center;gap:6px;padding:0 10px}
+#editor.hassel #ehint{display:none}
 .ibtn{width:44px;padding:0;display:grid;place-items:center}.ibtn[hidden]{display:none}.ibtn svg{width:22px;height:22px}
 #eData{min-height:38px;flex:none}
 .odf{display:flex;flex-direction:column;gap:4px;max-height:46vh;overflow:auto;padding-right:4px}
@@ -247,6 +251,8 @@ button.danger{border-color:#b04a3a;color:#ffb3a3}
   #editor.pal #epal{display:flex}
   #epal h3{font-size:12px;margin:3px 0 0}
   #epal .note{display:none}
+  #eSel{left:6px;bottom:52px;padding:4px;gap:4px;max-width:calc(100% - 12px)}
+  #eSel button{min-height:36px;padding:0 9px;font-size:14px}
   #epal .tools{gap:4px}
   #epal .tools button{min-height:32px;font-size:12px;padding:0 5px;gap:4px}
   #epal .sw{width:11px;height:11px}
@@ -397,6 +403,7 @@ button.danger{border-color:#b04a3a;color:#ffb3a3}
   </div>
   <div id="epal" class="panel"></div>
   <button id="eTool" aria-expanded="false"></button>
+  <div id="eSel" class="panel" hidden></div>
   <div id="ehint" class="panel" data-i18n="Paint with left drag · pan with right drag or arrow keys · wheel zooms">Paint with left drag · pan with right drag or arrow keys · wheel zooms</div>
 </section>
 
