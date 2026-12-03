@@ -37,7 +37,7 @@ export const KINDS = [
   { id: 'barracks', role: 'barracks', name: 'Barracks', b: 1, size: 3, hp: 1000, armor: 5, cost: [160, 60], bt: 28, trains: ['footman', 'archer', 'priest'], sight: 7, desc: 'Trains Footmen, Archers and Priests.' },
   { id: 'farm', role: 'farm', name: 'Farm', b: 1, size: 2, hp: 500, armor: 3, cost: [80, 20], bt: 16, food: 15, sight: 6, desc: 'Raises your food limit by 15.' },
   { id: 'tower', role: 'tower', name: 'Guard Tower', b: 1, size: 2, hp: 550, armor: 5, cost: [70, 80], bt: 22, dmg: 14, range: 7, cd: 1.1, proj: 1, sight: 10, desc: 'Shoots nearby enemies.' },
-  { id: 'forge', role: 'forge', name: 'Forge', b: 1, size: 2, hp: 650, armor: 5, cost: [140, 80], bt: 25, research: 1, sight: 6, desc: 'Researches weapon and armor upgrades for soldiers.' },
+  { id: 'forge', role: 'forge', name: 'Forge', b: 1, size: 2, hp: 650, armor: 5, cost: [140, 80], bt: 25, research: 1, sight: 6, desc: 'Researches weapon and armor upgrades for soldiers, and healing for healers.' },
   { id: 'worker', role: 'worker', worker: 1, name: 'Worker', u: 1, r: 0.33, hp: 220, armor: 0, spd: 2.7, dmg: 5, range: 0.45, cd: 1.3, cost: [75, 0], food: 1, bt: 10, sight: 7, xp: 15, desc: 'Gathers gold and lumber, and builds.' },
   { id: 'footman', role: 'melee', name: 'Footman', u: 1, r: 0.4, hp: 420, armor: 2, spd: 2.6, dmg: 12, range: 0.45, cd: 1.2, cost: [135, 0], food: 2, bt: 14, sight: 7, xp: 30, desc: 'Sturdy melee soldier.' },
   { id: 'archer', role: 'ranged', name: 'Archer', u: 1, r: 0.36, hp: 300, armor: 0, spd: 2.8, dmg: 16, range: 5.5, cd: 1.5, proj: 1, cost: [130, 10], food: 2, bt: 15, sight: 8, xp: 30, desc: 'Ranged attacker.' },
@@ -46,7 +46,7 @@ export const KINDS = [
   { id: 'warcamp', role: 'barracks', name: 'War Camp', b: 1, size: 3, hp: 1100, armor: 4, cost: [170, 50], bt: 28, trains: ['brute', 'spearman', 'mender'], sight: 7, desc: 'Trains Brutes, Spearthrowers and Grove Menders.' },
   { id: 'burrow', role: 'farm', name: 'Burrow', b: 1, size: 2, hp: 550, armor: 3, cost: [90, 20], bt: 16, food: 15, sight: 6, desc: 'Raises your food limit by 15.' },
   { id: 'spire', role: 'tower', name: 'Thorn Spire', b: 1, size: 2, hp: 520, armor: 4, cost: [80, 70], bt: 22, dmg: 16, range: 6.5, cd: 1.3, proj: 1, sight: 10, desc: 'Hurls thorns at nearby enemies.' },
-  { id: 'bonecraft', role: 'forge', name: 'Bonecraft Hut', b: 1, size: 2, hp: 650, armor: 4, cost: [140, 80], bt: 25, research: 1, sight: 6, desc: 'Researches weapon and armor upgrades for warriors.' },
+  { id: 'bonecraft', role: 'forge', name: 'Bonecraft Hut', b: 1, size: 2, hp: 650, armor: 4, cost: [140, 80], bt: 25, research: 1, sight: 6, desc: 'Researches weapon and armor upgrades for warriors, and healing for healers.' },
   { id: 'gatherer', role: 'worker', worker: 1, name: 'Gatherer', u: 1, r: 0.34, hp: 240, armor: 0, spd: 2.7, dmg: 6, range: 0.45, cd: 1.3, cost: [75, 0], food: 1, bt: 10, sight: 7, xp: 15, desc: 'Gathers gold and lumber, and builds.' },
   { id: 'brute', role: 'melee', name: 'Brute', u: 1, r: 0.44, hp: 500, armor: 1, spd: 2.6, dmg: 13, range: 0.45, cd: 1.3, cost: [140, 0], food: 2, bt: 15, sight: 7, xp: 30, desc: 'Tough melee warrior with a heavy club.' },
   { id: 'spearman', role: 'ranged', name: 'Spearthrower', u: 1, r: 0.38, hp: 320, armor: 0, spd: 2.7, dmg: 19, range: 5, cd: 1.7, proj: 1, cost: [135, 20], food: 2, bt: 16, sight: 8, xp: 30, desc: 'Throws spears from range.' },
@@ -74,6 +74,9 @@ export const KINDS = [
   // Grove Mender: the Thornwild healer, a little weaker than the Spearthrower, heals like the Priest.
   { id: 'mender', role: 'healer', name: 'Grove Mender', u: 1, r: 0.37, hp: 280, armor: 0, spd: 2.6, dmg: 12, range: 4.5, cd: 1.8, proj: 1, cost: [145, 30], food: 2, bt: 18, sight: 8, xp: 30,
     heal: 25, hcd: 2.5, hrange: 5.5, desc: 'Heals the most hurt ally nearby every few seconds. Weak ranged attack.' },
+  // Healing research (5 levels, at the Forge / Bonecraft Hut): each level makes Priests and Grove Menders heal more and reach a little further.
+  ...[[100, 50, 30], [150, 75, 35], [200, 100, 40], [250, 125, 45], [300, 150, 50]].map(([g, l, bt], i) => ({ id: 'uph' + (i + 1), research: 'h', lvl: i + 1, name: 'Healing ' + ['I', 'II', 'III', 'IV', 'V'][i], cost: [g, l], bt,
+    desc: i ? '+6 more healing and +0.25 healing range for your healers.' : '+6 healing and +0.25 healing range for your healers.' })),
 ];
 export const KI = {};
 KINDS.forEach((k, i) => { k.i = i; KI[k.id] = k; });
@@ -100,6 +103,10 @@ export const HERO_MAX = 20;
 export const HERO_XP = Array.from({ length: HERO_MAX }, (_, n) => 25 * n * (n + 3));
 // Soldiers earn veteran ranks 1-5 from kills: each rank +12% health, +10% damage, +1 armour at ranks 3 and 5.
 export const VET_XP = [0, 60, 150, 280, 450];
+// Healing done by one heal and how far a healer reaches, after Healing research (h levels) and its veteran rank.
+export const HEAL_UP = 6, HRANGE_UP = 0.25;
+export const healAmt = (k, h, rank) => Math.round((k.heal + (h || 0) * HEAL_UP) * (1 + 0.1 * ((rank || 1) - 1)));
+export const healRange = (k, h) => k.hrange + (h || 0) * HRANGE_UP;
 export const canRank = k => !!(k.u && !k.hero && !k.worker && !k.creep && !k.summon);
 export const maxHpOf = (k, ex) => k.hero ? heroMaxHp(k, ex || 1) : canRank(k) && ex > 1 ? Math.round(k.hp * (1 + 0.12 * (ex - 1))) : k.hp;
 export const heroMaxHp = (k, lvl) => k.hp + 110 * ((lvl || 1) - 1);

@@ -1,5 +1,5 @@
 // Authoritative game simulation. Runs only on the host (listen server) or offline.
-import { KINDS, KI, TILES, footprint, HERO_XP, HERO_MAX, VET_XP, canRank, maxHpOf, heroMaxHp, heroMaxMana, heroDmg, FACTIONS, ABIL, CAMPS, CREEP, NEUTRAL, heroFac, upgradable, DIFFS, BUFF, JOB, mineGold } from './data.js';
+import { KINDS, KI, TILES, footprint, HERO_XP, HERO_MAX, VET_XP, canRank, maxHpOf, heroMaxHp, heroMaxMana, heroDmg, FACTIONS, ABIL, CAMPS, CREEP, NEUTRAL, heroFac, upgradable, DIFFS, BUFF, JOB, mineGold, healAmt, healRange } from './data.js';
 
 export const TICK = 0.05;
 // How far idle or marching soldiers notice enemies (creeps use their own, shorter range).
@@ -50,7 +50,7 @@ export class Sim {
     this.players = slots.map((s, i) => {
       const hero = KI[s.hero] && KI[s.hero].hero ? s.hero : 'warden', fac = heroFac(hero), ai = s.t === 'a';
       const D = DIFFS[ai ? num(s.diff ?? 1, 0, DIFFS.length - 1) | 0 : 1];
-      return { slot: i, t: s.t, team: s.team, on: s.t === 'h' || ai, g: ai ? D.g : sg, l: ai ? D.l : sl, used: 0, cap: 0, alive: false, ai: null, aw: true, am: true, ar: true, help: null, hero, fac, F: FACTIONS[fac], up: { w: 0, a: 0 },
+      return { slot: i, t: s.t, team: s.team, on: s.t === 'h' || ai, g: ai ? D.g : sg, l: ai ? D.l : sl, used: 0, cap: 0, alive: false, ai: null, aw: true, am: true, ar: true, help: null, hero, fac, F: FACTIONS[fac], up: { w: 0, a: 0, h: 0 },
         D, inc: ai ? D.inc : 1, spd: ai ? D.spd : 1 };
     });
     if (opts.empty) return;
@@ -82,7 +82,7 @@ export class Sim {
     const sim = new Sim(map, slots, { empty: true });
     sim.time = s.t; sim.tickN = Math.round(s.t * 20);
     for (const t of s.tr) if (sim.tree.has(t)) sim.removeTree(t);
-    s.r.forEach((r, i) => { const P = sim.players[i]; if (!P || !r) return; P.g = r[0] | 0; P.l = r[1] | 0; P.alive = r[4] === 1; P.up = { w: r[6] | 0, a: r[7] | 0 }; if (!P.alive) P.on = P.on && r[4] === 2; });
+    s.r.forEach((r, i) => { const P = sim.players[i]; if (!P || !r) return; P.g = r[0] | 0; P.l = r[1] | 0; P.alive = r[4] === 1; P.up = { w: r[6] | 0, a: r[7] | 0, h: r[9] | 0 }; if (!P.alive) P.on = P.on && r[4] === 2; });
     const nearCamp = (x, z) => { let bi = 0, bd = 1e9; sim.camps.forEach((c, i) => { const d = Math.hypot(c.x - x, c.z - z); if (d < bd) { bd = d; bi = i; } }); return bi; };
     for (const d of s.ents) {
       const k = KINDS[d.k]; if (!k || k.research) continue;
@@ -456,15 +456,18 @@ export class Sim {
   // Healers (Priest) mend the most hurt allied unit in range on their own, every few seconds.
   healerTick(e, dt) {
     if ((e.healT = (e.healT || 0) - dt) > 0) return;
+    const P = this.players[e.o], uh = P ? P.up.h : 0, reach = healRange(e.k, uh);
     let best = null, bf = 0.999;
     for (const t of this.ents.values()) {
       if (t === e || !t.k.u || !this.alive(t) || t.o >= 4 || this.isEnemy(e, t)) continue;
-      const f = t.hp / this.maxHp(t); if (f >= bf || Math.hypot(t.x - e.x, t.z - e.z) > e.k.hrange) continue;
+      const f = t.hp / this.maxHp(t); if (f >= bf || Math.hypot(t.x - e.x, t.z - e.z) > reach) continue;
       best = t; bf = f;
     }
     if (!best) { e.healT = 0.5; return; }
-    best.hp = Math.min(this.maxHp(best), best.hp + e.k.heal); e.healT = e.k.hcd;
-    e.face = Math.atan2(best.x - e.x, best.z - e.z); this.fxAdd('pheal', best.x, best.z, e.o, Math.round(e.k.heal));
+    const amt = healAmt(e.k, uh, e.rank), done = Math.min(amt, this.maxHp(best) - best.hp);
+    best.hp += done; e.healT = e.k.hcd;
+    this.giveVet(e, done * 0.25); // healers earn veteran ranks (up to 5) by healing, like soldiers do by fighting
+    e.face = Math.atan2(best.x - e.x, best.z - e.z); this.fxAdd('pheal', best.x, best.z, e.o, Math.round(done));
   }
   updUnit(e) {
     const dt = TICK, k = e.k;
@@ -847,7 +850,7 @@ export class Sim {
       }
       ents.push({ id: e.id, k: e.k.i, o: e.o, x: e.x, z: e.z, hp: Math.max(0, Math.ceil(e.hp)), face: e.face, st: e.st, ac: e.ac, tg: e.tg || 0, ex, job: e.k.u ? this.job(e) : 0 });
     }
-    return { t: this.time, r: this.players.map(p => [p.g | 0, p.l | 0, p.used, p.cap, p.on ? (p.alive ? 1 : 2) : 0, p.team, p.up.w, p.up.a, p.fac]),
+    return { t: this.time, r: this.players.map(p => [p.g | 0, p.l | 0, p.used, p.cap, p.on ? (p.alive ? 1 : 2) : 0, p.team, p.up.w, p.up.a, p.fac, p.up.h]),
       hs, q, bf, tr: this.removedTrees, fx: this.fx, ov: this.over, ents };
   }
   // What a unit is busy with, for the job markers players see on their own units.
@@ -1057,6 +1060,8 @@ class AI {
     }
     for (const b of has(F.forge)) if (b.bp >= 1 && !b.q.length && P.g > (this.style === 'boom' ? 180 : 260)) {
       const order = L >= 1 && eRanged > eMelee ? ['upa1', 'upw1', 'upa2', 'upw2'] : ['upw1', 'upa1', 'upw2', 'upa2'];
+      // once there are a few healers, Healing research joins in after the first weapon and armor levels
+      if (army.filter(e => e.k.role === 'healer').length >= 2) order.splice(2, 0, 'uph1', 'uph2'), order.push('uph3', 'uph4', 'uph5');
       const k = order.map(id => KI[id]).find(k => s.canResearch(P, k)); if (k) this.cmd({ k: 'r', b: b.id, kind: k.id });
     }
     for (const b of has(F.barracks)) if (b.bp >= 1 && b.q.length < 2) {
