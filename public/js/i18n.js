@@ -278,4 +278,5 @@ const ZH = {
   'Banners, alarm sounds, the red screen flash and spoken alerts. When off, the alert key still jumps to where the last alert happened.': '包含橫幅、警報音效、畫面紅光閃爍和語音警報。關掉後，「跳到最近警報」按鍵仍然可以把畫面移到最近一次警報的位置。',
   'Allowed {min} – {max}': '可設定範圍 {min} – {max}',
   'Tools': '工具', 'Put down {tool}': '放下{tool}', 'Deselect': '取消選擇', 'Remove': '移除',
+  'Changed': '已修改',
 };

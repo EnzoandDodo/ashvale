@@ -233,7 +233,10 @@ body.tablet .cmd svg{width:30px;height:30px}
 .odrange{display:none;grid-column:2 / -1;font-size:12.5px;color:var(--gold);margin-top:-2px}
 .odrow:focus-within .odrange{display:block}
 .odr{min-height:32px;padding:0}
-#odObj{width:100%}
+.odlist{display:flex;flex-direction:column;gap:4px;max-height:48vh;overflow:auto;padding-right:4px}
+.odobj{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:42px;padding:0 12px;text-align:left;font-weight:600}
+.odobj.mod>span:first-child{color:var(--gold)}
+.odback{min-height:34px;padding:0 10px;font-size:20px;line-height:1;vertical-align:2px}
 button.danger{border-color:#b04a3a;color:#ffb3a3}
 @media(max-width:640px){.odrow{grid-template-columns:minmax(0,1fr) 84px 34px;font-size:14px}.odrow .oddef{display:none}.odf{max-height:50vh}}
 /* Phones: the tool palette folds behind one button that shows the current tool and closes again after a
