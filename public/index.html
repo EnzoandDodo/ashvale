@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Ashvale RTS</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1d2024">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya+Sans:wght@400;500;700;800&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet">
@@ -152,6 +159,25 @@ body.tablet .cmd svg{width:30px;height:30px}
 #chatBox{position:fixed;left:50%;bottom:226px;transform:translateX(-50%);width:min(520px,calc(100% - 24px));display:none;gap:6px;padding:6px;z-index:25}
 #chatBox.on{display:flex}#chatIn{flex:1;user-select:text;-webkit-user-select:text}#chatTo{min-width:70px}
 @media(max-height:520px){#chatLog{bottom:138px}#chatBox{bottom:140px}}
+/* Phones held upright: the tool buttons used to run off the top of the screen. They become a two-column
+   icon strip on the right, below the top bar and the unit counters (which lose their labels to fit one row). */
+@media(max-width:640px) and (min-height:521px){
+  #top{gap:4px;padding:3px 6px}
+  #top button{min-height:36px;padding:0 10px}
+  body #jobs{top:96px;gap:4px;max-width:calc(100vw - 12px)}
+  body #jobs .job{min-height:28px;padding:0 7px 0 4px;gap:3px}
+  body #jobs .job span{display:none}
+  body #jobs .job svg{width:16px;height:16px}
+  #tools,body.tablet #tools{top:132px;bottom:auto;right:4px;display:grid;grid-template-columns:repeat(2,42px);gap:5px;max-width:none}
+  #tools button{width:42px;height:40px;min-height:0}
+  #tools span{display:none}
+  #hud #bottom{grid-template-columns:82px minmax(0,1fr) 160px;height:188px;padding:5px;gap:5px}
+  #hud #bottom.nosel{grid-template-columns:auto}
+  #mini{width:76px;height:76px}
+  #modeX{white-space:nowrap;flex:none}
+  #mode{bottom:202px;width:max-content;max-width:calc(100% - 16px)}
+  body #alerts{top:130px;width:calc(100% - 120px);left:8px;transform:none}
+}
 /* Phones held sideways (short screens): keep the middle of the screen for the map.
    Tool buttons become a two-column icon strip on the right edge, unit counters lose their labels,
    the bottom panel is shorter and stops before that strip, hints sit just above the panel. */
@@ -192,6 +218,7 @@ body.tablet .cmd svg{width:30px;height:30px}
 #ehint{position:fixed;left:220px;bottom:12px;padding:8px 12px;font-size:14px;color:var(--mut)}
 @media(max-width:640px){#epal{width:150px}#ehint{display:none}}
 #eTool,#eMore{display:none}
+.ibtn{width:44px;padding:0;display:grid;place-items:center}.ibtn[hidden]{display:none}.ibtn svg{width:22px;height:22px}
 #eData{min-height:38px;flex:none}
 .odf{display:flex;flex-direction:column;gap:4px;max-height:46vh;overflow:auto;padding-right:4px}
 .odrow{display:grid;grid-template-columns:minmax(0,1fr) 96px 92px 34px;gap:6px;align-items:center;font-size:15px;padding:2px 0;border-bottom:1px solid rgba(255,255,255,.05)}
@@ -308,7 +335,7 @@ button.danger{border-color:#b04a3a;color:#ffb3a3}
     <p class="note" id="netNote"></p>
     <button id="bSolo" data-i18n="Play vs computer">Play vs computer</button>
     <button id="bEdit" data-i18n="Map editor">Map editor</button>
-    <div class="row"><button class="ghost" id="bSettings" data-i18n="Settings">Settings</button><button class="ghost" id="bHelp" data-i18n="How to play">How to play</button><button class="ghost" id="bLadder" hidden data-i18n="Ladder">Ladder</button></div>
+    <div class="row"><button class="ghost" id="bSettings" data-i18n="Settings">Settings</button><button class="ghost" id="bHelp" data-i18n="How to play">How to play</button><button class="ghost" id="bLadder" hidden data-i18n="Ladder">Ladder</button><button class="ghost fsbtn" id="tFull" hidden>Full screen</button></div>
     <div class="row lang"><label for="langSel">語言 · Language</label><select id="langSel"><option value="en">English</option><option value="zh-Hant">繁體中文</option></select></div>
     <p class="note" style="text-align:center;margin:0"><a href="privacy.html" target="_blank" rel="noopener" style="color:var(--mut)" data-i18n="Privacy policy">Privacy policy</a></p>
   </div>
@@ -334,6 +361,7 @@ button.danger{border-color:#b04a3a;color:#ffb3a3}
   <div id="top" class="panel">
     <button id="bMenu" data-i18n="Menu">Menu</button>
     <button id="bSnd" aria-label="Sound on" style="width:44px;padding:0;display:grid;place-items:center"></button>
+    <button id="bFull" class="fsbtn ibtn" hidden aria-label="Full screen"></button>
     <button id="bAI" aria-pressed="false" data-i18n-title="AI plays for me (on / off)" title="AI plays for me (on / off)">AI</button>
     <button id="bSpeed" title="Game speed x1 / x2 / x4">x1</button>
     <div class="res gold" id="cG"></div><div class="res wood" id="cL"></div><div class="res food" id="cF"></div>
@@ -362,7 +390,7 @@ button.danger{border-color:#b04a3a;color:#ffb3a3}
     <input id="eName" class="esec" maxlength="32" aria-label="Map name" data-i18n-aria="Map name">
     <select id="eSize" class="esec" aria-label="New map size"><option value="48">48 × 48</option><option value="64">64 × 64</option><option value="32">32 × 32</option></select>
     <button id="eNew" class="esec" data-i18n="New">New</button><button id="eSave" data-i18n="Save">Save</button><button id="eOpen" class="esec" data-i18n="Open|file">Open</button><button id="eExport" class="esec" data-i18n="Export">Export</button><button id="eImport" class="esec" data-i18n="Import">Import</button><button id="ePublish" class="esec" hidden data-i18n="Publish">Publish</button><button id="eLib" class="esec" hidden data-i18n="Library">Library</button>
-    <button class="primary" id="eTest" data-i18n="Test vs computer">Test vs computer</button><button id="eExit" data-i18n="Exit">Exit</button><button id="eMore" aria-expanded="false" aria-label="More" data-i18n-aria="More" title="More" data-i18n-title="More">⋯</button>
+    <button class="primary" id="eTest" data-i18n="Test vs computer">Test vs computer</button><button id="eExit" data-i18n="Exit">Exit</button><button id="eFull" class="fsbtn ibtn" hidden aria-label="Full screen"></button><button id="eMore" aria-expanded="false" aria-label="More" data-i18n-aria="More" title="More" data-i18n-title="More">⋯</button>
   </div>
   <div id="epal" class="panel"></div>
   <button id="eTool" aria-expanded="false"></button>

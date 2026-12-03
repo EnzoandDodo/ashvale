@@ -46,6 +46,8 @@ const PATHS = {
   army: '<path d="M7 2 9 4l-1 1 5 5-2 2-5-5-1 1-2-2zm10 0 2 2-1 1 1 1-5 5-2-2 5-5zM6 15l3 3-4 4-3-3zm12 0 4 4-3 3-4-4z"/>',
   idle: '<path d="M10 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM5 21v-6c0-3 2.2-5 5-5 1.6 0 3 .6 4 1.8V21zM15 3h6v1.6l-3.6 4.2H21V10h-6V8.4l3.6-4.2H15z"/>',
   zin: '<path d="M10 3a7 7 0 0 1 5.6 11.2l5.6 5.6-1.4 1.4-5.6-5.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM9 7h2v2h2v2h-2v2H9v-2H7V9h2z"/>',
+  full: '<path d="M3 3h7v2H5v5H3zm11 0h7v7h-2V5h-5zM3 14h2v5h5v2H3zm16 0h2v7h-7v-2h5z"/>',
+  unfull: '<path d="M8 3h2v7H3V8h5zm6 0h2v5h5v2h-7zM3 14h7v7H8v-5H3zm11 0h7v2h-5v5h-2z"/>',
   zout: '<path d="M10 3a7 7 0 0 1 5.6 11.2l5.6 5.6-1.4 1.4-5.6-5.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM7 9h6v2H7z"/>',
   forge: '<path d="M3 8h13c0 2.8-2 4.5-5 5v2h3v2H6v-2h3v-2C6 12.5 4 11 3 8zm14 0h4v2h-4z"/>',
   lodge: '<path d="M12 2 2 13h3v8h14v-8h3zm-2 19v-5h4v5zM6 6 4 3h2l2 3zm12 0 2-3h-2l-2 3z"/>',
@@ -173,6 +175,7 @@ function applyStatic() {
   for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = tl(el.dataset.i18nTitle);
   document.title = tl('Ashvale RTS');
   const ls = document.querySelector('#langSel'); if (ls) ls.value = getLang();
+  try { showFull(); } catch { /* applyStatic can run before the full screen helpers are set up */ }
 }
 applyStatic();
 const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -920,6 +923,25 @@ $('#bSpeed').onclick = () => G && G.cycleSpeed();
 $('#tLock').onclick = () => G && G.toggleLock();
 function showSpeed(g) { const b = $('#bSpeed'); b.textContent = 'x' + ((g && g.speed) || 1); b.classList.toggle('on', !!g && g.speed > 1); b.hidden = !g || g.mode !== 'local'; }
 function applySound() { audio.set({ vol: { music: settings.music, sfx: settings.sfx }, muted: settings.muted }); const b = $('#bSnd'); if (b) { b.innerHTML = icon(settings.muted ? 'mute' : 'snd'); b.setAttribute('aria-label', tl(settings.muted ? 'Sound off' : 'Sound on')); } }
+// Full screen (not offered where the browser has no full screen for pages, such as Safari on iPhone:
+// there, Add to Home Screen opens the game full screen through the web app manifest).
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const fsOK = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+function toggleFull() {
+  if (fsEl()) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  const el = document.documentElement, r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' });
+  if (r && r.catch) r.catch(() => toast(tl('Full screen is not available here')));
+}
+function showFull() {
+  const on = !!fsEl(), lab = tl(on ? 'Exit full screen' : 'Full screen');
+  for (const b of document.querySelectorAll('.fsbtn')) {
+    b.hidden = !fsOK(); b.setAttribute('aria-label', lab); b.title = lab; b.setAttribute('aria-pressed', on);
+    if (b.classList.contains('ibtn')) b.innerHTML = icon(on ? 'unfull' : 'full'); else b.textContent = lab;
+  }
+}
+for (const b of document.querySelectorAll('.fsbtn')) b.onclick = toggleFull;
+document.addEventListener('fullscreenchange', showFull); document.addEventListener('webkitfullscreenchange', showFull);
+showFull();
 $('#bSnd').onclick = () => { settings.muted = !settings.muted; store.set('settings', settings); applySound(); audio.unlock(); };
 // Browsers start audio only after a user gesture; also choose the soundtrack for the current screen.
 function musicFor() {

@@ -273,4 +273,5 @@ const ZH = {
   'Reset this object': '這個物件恢復預設', 'Done': '完成', 'Monster camp': '怪物營地', 'Start location {n}': '出生點 {n}', 'Position {x}, {y}': '位置 {x}, {y}',
   'Gold in this mine': '這座金礦的黃金存量', 'Monsters: {list}': '怪物：{list}', ', ': '、', '{slot} starts here with a town hall, workers and a hero.': '{slot}從這裡開始，有主城、工人和英雄。',
   'Edit object data': '編輯物件參數', 'Tap a start location, gold mine or monster camp': '請點選出生點、金礦或怪物營地',
+  'Full screen': '全螢幕', 'Exit full screen': '離開全螢幕', 'Full screen is not available here': '這裡無法使用全螢幕',
 };
