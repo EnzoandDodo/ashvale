@@ -91,7 +91,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('ashvale.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('ashvale.' + k, JSON.stringify(v)); return true; } catch { return false; } },
 };
-const settings = Object.assign({ shadows: true, bloom: true, ui: 'auto', edge: true, scale: 1, nick: '', pick: 'random', fog: true, music: 0.5, sfx: 0.8, muted: false,
+const settings = Object.assign({ alerts: true, shadows: true, bloom: true, ui: 'auto', edge: true, scale: 1, nick: '', pick: 'random', fog: true, music: 0.5, sfx: 0.8, muted: false,
   diff: 1, sg: 500, sl: 200, keys: {}, fof: true, jobs: 'all', voice: 'all', voiceVol: 1, fightMove: true, autoWork: true, autoArmy: true, autoHelp: true, webgl: false }, store.get('settings', {}));
 // Which renderer the game asks for: WebGL 2 when compatibility mode is on (or ?gl=1 is in the address), else WebGPU with automatic fallback.
 const forceWebGL = () => !!settings.webgl || /[?&]gl=1/.test(location.search);
@@ -993,7 +993,9 @@ function openSettings(tab) {
       h('p', { class: 'note', text: tl('Smart army: focus fire on weak enemies, archers kite, badly hurt units retreat to heal, heroes cast spells on their own. Your own orders always come first: a unit you just commanded is left alone, and a target you pick stays its target.') }),
       h('div', { class: 'row' }, h('label', { for: 'set-nick', style: 'min-width:150px', text: tl('Name for others') }), nick),
       h('p', { class: 'note', text: tl('Leave the name empty to show your account name to other players.') }));
-    panes.display.append(tog('fof', 'Friend-or-foe colours: you blue, allies teal, enemies red'),
+    panes.display.append(tog('alerts', 'Game alerts'),
+      h('p', { class: 'note', text: tl('Banners, alarm sounds, the red screen flash and spoken alerts. When off, the alert key still jumps to where the last alert happened.') }),
+      tog('fof', 'Friend-or-foe colours: you blue, allies teal, enemies red'),
       sel('jobs', 'Job markers on my units', [['all', 'All units'], ['some', 'Only idle and fighting units'], ['off', 'Off']]),
       h('div', { class: 'legend' }, ...[[JOB.fight, 'Fighting'], [JOB.gold, 'Mining gold'], [JOB.lumber, 'Chopping lumber'], [JOB.build, 'Constructing'], [JOB.move, 'Moving'], [JOB.idle, 'Idle']].map(([j, t]) => h('span', {}, h('i', { style: `background:${JOB_COL[j]}` }), tl(t)))),
       tog('shadows', 'Shadows'), tog('bloom', 'Glow and light effects'), sel('scale', 'Resolution', [['1', '100%'], ['0.75', '75%'], ['0.5', '50%']]),
@@ -1040,7 +1042,7 @@ function openSettings(tab) {
       h('button', { class: 'primary', text: tl('Save'), onclick: () => {
         stop();
         settings.shadows = $('#set-shadows').checked; settings.bloom = $('#set-bloom').checked; settings.edge = $('#set-edge').checked; settings.fightMove = $('#set-fightMove').checked; settings.autoWork = $('#set-autoWork').checked; settings.autoArmy = $('#set-autoArmy').checked; settings.autoHelp = $('#set-autoHelp').checked; if (G) G.sendAuto();
-        settings.fof = $('#set-fof').checked; settings.jobs = $('#set-jobs').value; settings.voice = $('#set-voice').value; settings.voiceVol = $('#set-voiceVol').value / 100;
+        settings.alerts = $('#set-alerts').checked; settings.fof = $('#set-fof').checked; settings.jobs = $('#set-jobs').value; settings.voice = $('#set-voice').value; settings.voiceVol = $('#set-voiceVol').value / 100;
         if ($('#set-lang').value !== settings.lang) changeLang($('#set-lang').value);
         settings.music = $('#set-music').value / 100; settings.sfx = $('#set-sfx').value / 100; settings.muted = $('#set-muted').checked; applySound();
         settings.scale = +$('#set-scale').value; settings.ui = $('#set-ui').value; settings.nick = nick.value.replace(/[\u0000-\u001f]/g, '').slice(0, 20);
@@ -1617,7 +1619,8 @@ function openObjectData(start) {
         };
         inp.onchange = () => set(inp.value === '' ? def : +inp.value);
         reset.onclick = () => set(def);
-        const row = h('label', { class: 'odrow' + (val !== def ? ' mod' : '') }, h('span', { text: tl(lab) }), inp, h('span', { class: 'mut oddef', text: tl('Default {n}', { n: def }) }), reset);
+        const row = h('label', { class: 'odrow' + (val !== def ? ' mod' : '') }, h('span', { text: tl(lab) }), inp, h('span', { class: 'mut oddef', text: tl('Default {n}', { n: def }) }), reset,
+          h('span', { class: 'odrange', text: tl('Allowed {min} – {max}', { min, max }) }));
         form.append(row);
       }
     };
@@ -1641,7 +1644,8 @@ function openObjectProps(o) {
     if (o.t === 'mine') {
       const inp = h('input', { type: 'number', inputmode: 'numeric', id: 'opGold', min: 100, max: 6300, step: 100 }); inp.value = mineGold(pos);
       inp.onchange = () => { pos[2] = Math.max(100, Math.min(6300, Math.round((+inp.value || MINE_GOLD) / 100) * 100)); inp.value = pos[2]; done(); };
-      b.append(h('label', { class: 'odrow' }, h('span', { text: tl('Gold in this mine') }), inp, h('span', { class: 'mut oddef', text: tl('Default {n}', { n: MINE_GOLD }) })));
+      b.append(h('label', { class: 'odrow' }, h('span', { text: tl('Gold in this mine') }), inp, h('span', { class: 'mut oddef', text: tl('Default {n}', { n: MINE_GOLD }) }), h('span'),
+        h('span', { class: 'odrange', text: tl('Allowed {min} – {max}', { min: 100, max: 6300 }) })));
     } else if (o.t === 'camp') {
       const seg = h('div', { class: 'seg' }), who = h('p', { class: 'note' });
       const draw = () => { seg.replaceChildren(...[1, 2, 3].map(l => h('button', { class: 'd' + (l - 1) + (pos[2] === l ? ' on' : ''), text: tl(['Easy camp', 'Medium camp', 'Hard camp'][l - 1]), onclick: () => { pos[2] = l; done(); draw(); } })));
