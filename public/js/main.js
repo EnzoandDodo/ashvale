@@ -91,7 +91,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('ashvale.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('ashvale.' + k, JSON.stringify(v)); return true; } catch { return false; } },
 };
-const settings = Object.assign({ shadows: true, bloom: true, ui: 'auto', edge: true, scale: 1, nick: '', pick: 'random', fog: true, music: 0.5, sfx: 0.8, muted: false,
+const settings = Object.assign({ alerts: true, shadows: true, bloom: true, ui: 'auto', edge: true, scale: 1, nick: '', pick: 'random', fog: true, music: 0.5, sfx: 0.8, muted: false,
   diff: 1, sg: 500, sl: 200, keys: {}, fof: true, jobs: 'all', voice: 'all', voiceVol: 1, fightMove: true, autoWork: true, autoArmy: true, autoHelp: true, webgl: false }, store.get('settings', {}));
 // Which renderer the game asks for: WebGL 2 when compatibility mode is on (or ?gl=1 is in the address), else WebGPU with automatic fallback.
 const forceWebGL = () => !!settings.webgl || /[?&]gl=1/.test(location.search);
@@ -993,7 +993,9 @@ function openSettings(tab) {
       h('p', { class: 'note', text: tl('Smart army: focus fire on weak enemies, archers kite, badly hurt units retreat to heal, heroes cast spells on their own. Your own orders always come first: a unit you just commanded is left alone, and a target you pick stays its target.') }),
       h('div', { class: 'row' }, h('label', { for: 'set-nick', style: 'min-width:150px', text: tl('Name for others') }), nick),
       h('p', { class: 'note', text: tl('Leave the name empty to show your account name to other players.') }));
-    panes.display.append(tog('fof', 'Friend-or-foe colours: you blue, allies teal, enemies red'),
+    panes.display.append(tog('alerts', 'Game alerts'),
+      h('p', { class: 'note', text: tl('Banners, alarm sounds, the red screen flash and spoken alerts. When off, the alert key still jumps to where the last alert happened.') }),
+      tog('fof', 'Friend-or-foe colours: you blue, allies teal, enemies red'),
       sel('jobs', 'Job markers on my units', [['all', 'All units'], ['some', 'Only idle and fighting units'], ['off', 'Off']]),
       h('div', { class: 'legend' }, ...[[JOB.fight, 'Fighting'], [JOB.gold, 'Mining gold'], [JOB.lumber, 'Chopping lumber'], [JOB.build, 'Constructing'], [JOB.move, 'Moving'], [JOB.idle, 'Idle']].map(([j, t]) => h('span', {}, h('i', { style: `background:${JOB_COL[j]}` }), tl(t)))),
       tog('shadows', 'Shadows'), tog('bloom', 'Glow and light effects'), sel('scale', 'Resolution', [['1', '100%'], ['0.75', '75%'], ['0.5', '50%']]),
@@ -1040,7 +1042,7 @@ function openSettings(tab) {
       h('button', { class: 'primary', text: tl('Save'), onclick: () => {
         stop();
         settings.shadows = $('#set-shadows').checked; settings.bloom = $('#set-bloom').checked; settings.edge = $('#set-edge').checked; settings.fightMove = $('#set-fightMove').checked; settings.autoWork = $('#set-autoWork').checked; settings.autoArmy = $('#set-autoArmy').checked; settings.autoHelp = $('#set-autoHelp').checked; if (G) G.sendAuto();
-        settings.fof = $('#set-fof').checked; settings.jobs = $('#set-jobs').value; settings.voice = $('#set-voice').value; settings.voiceVol = $('#set-voiceVol').value / 100;
+        settings.alerts = $('#set-alerts').checked; settings.fof = $('#set-fof').checked; settings.jobs = $('#set-jobs').value; settings.voice = $('#set-voice').value; settings.voiceVol = $('#set-voiceVol').value / 100;
         if ($('#set-lang').value !== settings.lang) changeLang($('#set-lang').value);
         settings.music = $('#set-music').value / 100; settings.sfx = $('#set-sfx').value / 100; settings.muted = $('#set-muted').checked; applySound();
         settings.scale = +$('#set-scale').value; settings.ui = $('#set-ui').value; settings.nick = nick.value.replace(/[\u0000-\u001f]/g, '').slice(0, 20);
@@ -1391,17 +1393,17 @@ function renderLobby() {
 const isObjTool = t => t === 'mine' || t === 'unmine' || t === 'uncamp' || /^[sc][0-9]$/.test(t);
 const ETOOLS = [
   ['Terrain', [['t0', 'Grass', TILES[0].col], ['t1', 'Dirt', TILES[1].col], ['t2', 'Cobble', TILES[2].col], ['t3', 'Water', TILES[3].col], ['t4', 'Rock', TILES[4].col]]],
-  ['Objects', [['tree', 'Trees', '#2f5d2a'], ['untree', 'Clear trees', '#6b4a2a'], ['mine', 'Gold mine', '#ffd34d'], ['unmine', 'Remove mine', '#7a6e5e']]],
+  ['Objects', [['tree', 'Trees', '#2f5d2a'], ['untree', 'Clear trees', '#6b4a2a'], ['mine', 'Gold mine', '#ffd34d']]],
   ['Start locations', TEAM_COLORS.slice(0, 4).map((c, i) => ['s' + i, SLOT_NAMES[i], c])],
-  ['Monster camps', [['c1', 'Easy camp', '#c9a45a'], ['c2', 'Medium camp', '#d87a3a'], ['c3', 'Hard camp', '#c0392b'], ['uncamp', 'Remove camp', '#7a6e5e']]],
+  ['Monster camps', [['c1', 'Easy camp', '#c9a45a'], ['c2', 'Medium camp', '#d87a3a'], ['c3', 'Hard camp', '#c0392b']]],
   ['Brush', [['b1', 'Small', ''], ['b2', 'Medium', ''], ['b3', 'Large', '']]],
-  ['Edit', [['pick', 'Select object', '#d9d2bf'], ['hand', 'Pan (touch)', '']]],
+  ['View', [['hand', 'Pan (touch)', '']]],
 ];
 class Editor {
   constructor(map) {
     if (server || conn) leave();
     G = null; tickFn = null; ED = this; applyRules(null);
-    this.map = cloneMap(map); this.tool = 't0'; this.brush = 1; this.last = null; this.dirtyT = false; this.dirtyTr = false; this.tT = 0;
+    this.map = cloneMap(map); this.tool = 'pick'; this.sel = null; this.brush = 1; this.last = null; this.dirtyT = false; this.dirtyTr = false; this.tT = 0;
     view.reset(); view.setMap(this.map); view.mySlot = 0; view.teams = [1, 2, 3, 4];
     view.maxD = 90; view.centerOn(this.map.w / 2, this.map.h / 2 - 1, true); view.cam.td = view.cam.d = this.map.w * 1.15;
     this.syncEnts(); this.palette(); $('#eName').value = mapName(this.map.name); showScreen('editor');
@@ -1414,14 +1416,19 @@ class Editor {
       p.append(h('h3', { text: tl(title) })); const g = h('div', { class: 'tools' });
       for (const [id, label, col] of list) {
         const b = h('button', { 'data-t': id }, col ? h('span', { class: 'sw', style: `background:${col}` }) : null, tl(label));
-        b.onclick = () => { if (id[0] === 'b') this.brush = +id[1]; else this.tool = id; this.palette(); edFold(); };
+        // Picking the active tool again puts it down: back to selecting objects on the map.
+        b.onclick = () => { if (id[0] === 'b') this.brush = +id[1]; else this.setTool(id === this.tool ? 'pick' : id); this.palette(); edFold(); };
         if (id === this.tool || id === 'b' + this.brush) b.classList.add('on');
         g.append(b);
       }
       p.append(g);
     }
-    const cur = ETOOLS.flatMap(t => t[1]).find(t => t[0] === this.tool) || ['', '', ''];
-    $('#eTool').replaceChildren(cur[2] ? h('span', { class: 'sw', style: `background:${cur[2]}` }) : null, tl(cur[1]), this.tool === 'hand' || this.tool === 'pick' || (isObjTool(this.tool) && this.tool !== 'tree') ? '' : ' · ' + tl(['Small', 'Medium', 'Large'][this.brush - 1]), ' ▾');
+    const cur = ETOOLS.flatMap(t => t[1]).find(t => t[0] === this.tool);
+    // Bottom-left button: with a tool in hand it shows that tool and a second tap puts it down; with none it opens the tools.
+    $('#eTool').replaceChildren(...(!cur ? [tl('Tools'), ' ▾'] : [cur[2] ? h('span', { class: 'sw', style: `background:${cur[2]}` }) : null, tl(cur[1]),
+      this.tool === 'hand' || isObjTool(this.tool) ? '' : ' · ' + tl(['Small', 'Medium', 'Large'][this.brush - 1]), ' ✕']));
+    $('#eTool').setAttribute('aria-label', cur ? tl('Put down {tool}', { tool: tl(cur[1]) }) : tl('Tools'));
+    this.renderSel();
     p.append(h('p', { class: 'note', text: tl('{w} × {h} · {s} starts · {m} mines · {c} camps · {t} trees', { w: this.map.w, h: this.map.h, s: this.map.starts.length, m: this.map.mines.length, c: this.map.camps.length, t: this.map.trees.size }) }));
   }
   syncEnts() {
@@ -1462,7 +1469,8 @@ class Editor {
   }
   hoverAt(sx, sy) {
     const t = this.tileAt(sx, sy); if (!t) return view.setGhost([]);
-    if (this.tool === 'hand' || this.tool === 'pick') return view.setGhost([]);
+    if (this.tool === 'pick') return; // the selected object's outline stays
+    if (this.tool === 'hand') return view.setGhost([]);
     if (this.tool[0] === 'c' && this.tool.length === 2) { const ok = this.campOk(t[0], t[1]); const g = []; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) g.push([t[0] + x, t[1] + y, ok]); return view.setGhost(g); }
     if (this.tool === 'mine' || this.tool[0] === 's') { const ok = this.footOk(t[0], t[1], this.tool[0] === 's' ? +this.tool[1] : -1); const g = []; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) g.push([t[0] + x, t[1] + y, ok]); return view.setGhost(g); }
     view.setGhost(this.brushTiles(t[0], t[1]).map(([x, y]) => [x, y, true]));
@@ -1515,10 +1523,37 @@ class Editor {
     i = m.camps.findIndex(near); if (i >= 0) return { t: 'camp', i };
     return null;
   }
+  setTool(id) { this.tool = id; this.select(null); }
+  // Tap an object to select it, tap it again (or empty ground) to let go.
   pickAt(sx, sy) {
     const t = this.tileAt(sx, sy), o = t && this.objectAt(t[0], t[1]);
-    if (!o) return toast(tl('Tap a start location, gold mine or monster camp'));
-    audio.play('ui'); openObjectProps(o);
+    const same = o && this.sel && o.t === this.sel.t && o.i === this.sel.i;
+    this.select(same ? null : o); if (o && !same) audio.play('ui');
+  }
+  selPos(o = this.sel) { return o && (o.t === 'mine' ? this.map.mines : o.t === 'camp' ? this.map.camps : this.map.starts)[o.i]; }
+  select(o) {
+    this.sel = o && this.selPos(o) ? o : null;
+    const pos = this.selPos(), g = [];
+    if (pos) for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) g.push([pos[0] + x, pos[1] + y, true]);
+    view.setGhost(g); this.renderSel();
+  }
+  removeSel() {
+    const o = this.sel; if (!this.selPos(o)) return;
+    (o.t === 'mine' ? this.map.mines : o.t === 'camp' ? this.map.camps : this.map.starts).splice(o.i, 1);
+    this.select(null); this.syncEnts(); this.palette(); this.save(true); audio.play('thump');
+  }
+  // The selected map object, bottom left: what it is, its settings and Remove.
+  renderSel() {
+    const bar = $('#eSel'), o = this.sel, pos = this.selPos(o);
+    $('#editor').classList.toggle('hassel', !!pos);
+    if (!pos) { bar.hidden = true; bar.replaceChildren(); return; }
+    const name = o.t === 'mine' ? tl('Gold mine') + ' · ' + mineGold(pos) : o.t === 'camp' ? tl(['Easy camp', 'Medium camp', 'Hard camp'][pos[2] - 1]) : tl('Start location {n}', { n: o.i + 1 });
+    const col = o.t === 'mine' ? '#ffd34d' : o.t === 'camp' ? ['#c9a45a', '#d87a3a', '#c0392b'][pos[2] - 1] : TEAM_COLORS[o.i];
+    bar.hidden = false;
+    bar.replaceChildren(
+      h('button', { class: 'ghost esname', title: tl('Deselect'), 'aria-label': tl('Deselect'), onclick: () => this.select(null) }, h('span', { class: 'sw', style: `background:${col}` }), name, ' ✕'),
+      h('button', { id: 'eSelProps', text: tl('Settings'), onclick: () => openObjectProps(o) }),
+      h('button', { id: 'eSelDel', class: 'danger', text: tl('Remove'), onclick: () => this.removeSel() }));
   }
   clearTrees(tx, ty, r) { const m = this.map; for (let y = ty - r; y <= ty + r; y++) for (let x = tx - r; x <= tx + r; x++) if (m.trees.delete(y * m.w + x)) this.dirtyTr = true; }
   endStroke() { this.last = null; this.flush(true); this.palette(); this.save(true); }
@@ -1570,7 +1605,7 @@ function edFold(which) {
   const ed = $('#editor');
   for (const [k, btn] of [['pal', '#eTool'], ['more', '#eMore']]) { const on = k === which && !ed.classList.contains(k); ed.classList.toggle(k, on); $(btn).setAttribute('aria-expanded', on); }
 }
-$('#eTool').onclick = () => edFold('pal');
+$('#eTool').onclick = () => { if (ED && ED.tool !== 'pick') { ED.setTool('pick'); ED.palette(); edFold(); } else edFold('pal'); };
 
 // ---------- object data (per-map numbers for every unit, building, hero, creep, research and ability) ----------
 const OD_CATS = [
@@ -1586,7 +1621,8 @@ const KF_LABEL = { hp: 'Hit points', mana: 'Mana', armor: 'Armor', dmg: 'Attack 
 const AF_LABEL = { mana: 'Mana cost', cd: 'Cooldown (s)', dmg: 'Damage', heal: 'Healing', per: 'Extra per hero level', radius: 'Area radius', range: 'Cast range', dur: 'Duration (s)' };
 const facName = id => { const f = FACTIONS.find(f => [...f.build, f.worker, f.melee, f.ranged, ...f.heroes].includes(id)); return f ? tl(f.name) : ''; };
 const catOf = id => ABIL[id] ? 'abil' : (OD_CATS.find(([, , list]) => list().some(k => k.id === id)) || ['bld'])[0];
-function openObjectData(start) {
+// back: reopen the window this one was opened from (Done returns there instead of closing).
+function openObjectData(start, back) {
   if (!ED) return;
   const r = ED.map.rules = cleanRules(ED.map.rules);
   let cat = start ? catOf(start) : 'bld', cur = start || null;
@@ -1617,7 +1653,8 @@ function openObjectData(start) {
         };
         inp.onchange = () => set(inp.value === '' ? def : +inp.value);
         reset.onclick = () => set(def);
-        const row = h('label', { class: 'odrow' + (val !== def ? ' mod' : '') }, h('span', { text: tl(lab) }), inp, h('span', { class: 'mut oddef', text: tl('Default {n}', { n: def }) }), reset);
+        const row = h('label', { class: 'odrow' + (val !== def ? ' mod' : '') }, h('span', { text: tl(lab) }), inp, h('span', { class: 'mut oddef', text: tl('Default {n}', { n: def }) }), reset,
+          h('span', { class: 'odrange', text: tl('Allowed {min} – {max}', { min, max }) }));
         form.append(row);
       }
     };
@@ -1626,13 +1663,13 @@ function openObjectData(start) {
     b.append(h('h2', { text: tl('Object data') }), h('p', { class: 'note', text: tl('Changes apply to this map only, in every game played on it. Descriptions in the game keep the default numbers.') }), bar, pick, form,
       h('div', { class: 'row', style: 'justify-content:space-between' },
         h('button', { text: tl('Reset this object'), onclick: () => { delete (cat === 'abil' ? r.a : r.k)[cur]; ED.save(true); draw(); } }),
-        h('button', { class: 'primary', text: tl('Done'), onclick: closeModal })));
+        h('button', { class: 'primary', text: tl('Done'), onclick: () => back ? back() : closeModal() })));
     draw();
   });
 }
-// Parameters of one placed object (tap it with the Select tool).
+// Settings of one placed object (select it on the map, then Settings).
 function openObjectProps(o) {
-  const m = ED.map, done = () => { if (!ED || ED.map !== m) return; ED.syncEnts(); ED.palette(); ED.save(true); };
+  const m = ED.map, done = () => { if (!ED || ED.map !== m) return; ED.syncEnts(); ED.palette(); ED.save(true); ED.renderSel(); };
   modal(b => {
     const pos = o.t === 'mine' ? m.mines[o.i] : o.t === 'camp' ? m.camps[o.i] : m.starts[o.i];
     const title = o.t === 'mine' ? tl('Gold mine') : o.t === 'camp' ? tl('Monster camp') : tl('Start location {n}', { n: o.i + 1 });
@@ -1641,7 +1678,8 @@ function openObjectProps(o) {
     if (o.t === 'mine') {
       const inp = h('input', { type: 'number', inputmode: 'numeric', id: 'opGold', min: 100, max: 6300, step: 100 }); inp.value = mineGold(pos);
       inp.onchange = () => { pos[2] = Math.max(100, Math.min(6300, Math.round((+inp.value || MINE_GOLD) / 100) * 100)); inp.value = pos[2]; done(); };
-      b.append(h('label', { class: 'odrow' }, h('span', { text: tl('Gold in this mine') }), inp, h('span', { class: 'mut oddef', text: tl('Default {n}', { n: MINE_GOLD }) })));
+      b.append(h('label', { class: 'odrow' }, h('span', { text: tl('Gold in this mine') }), inp, h('span', { class: 'mut oddef', text: tl('Default {n}', { n: MINE_GOLD }) }), h('span'),
+        h('span', { class: 'odrange', text: tl('Allowed {min} – {max}', { min: 100, max: 6300 }) })));
     } else if (o.t === 'camp') {
       const seg = h('div', { class: 'seg' }), who = h('p', { class: 'note' });
       const draw = () => { seg.replaceChildren(...[1, 2, 3].map(l => h('button', { class: 'd' + (l - 1) + (pos[2] === l ? ' on' : ''), text: tl(['Easy camp', 'Medium camp', 'Hard camp'][l - 1]), onclick: () => { pos[2] = l; done(); draw(); } })));
@@ -1652,8 +1690,8 @@ function openObjectProps(o) {
       dataId = 'hall';
     }
     b.append(h('div', { class: 'row', style: 'justify-content:space-between' },
-      h('button', { class: 'danger', text: tl('Delete'), onclick: () => { (o.t === 'mine' ? m.mines : o.t === 'camp' ? m.camps : m.starts).splice(o.i, 1); done(); closeModal(); } }),
-      h('button', { text: tl('Edit object data'), onclick: () => openObjectData(dataId) }),
+      h('button', { class: 'danger', text: tl('Remove'), onclick: () => { if (ED && ED.map === m) { ED.select(o); ED.removeSel(); } closeModal(); } }),
+      h('button', { text: tl('Edit object data'), onclick: () => openObjectData(dataId, () => openObjectProps(o)) }),
       h('button', { class: 'primary', text: tl('Done'), onclick: closeModal })));
   });
 }

@@ -274,4 +274,8 @@ const ZH = {
   'Gold in this mine': '這座金礦的黃金存量', 'Monsters: {list}': '怪物：{list}', ', ': '、', '{slot} starts here with a town hall, workers and a hero.': '{slot}從這裡開始，有主城、工人和英雄。',
   'Edit object data': '編輯物件參數', 'Tap a start location, gold mine or monster camp': '請點選出生點、金礦或怪物營地',
   'Full screen': '全螢幕', 'Exit full screen': '離開全螢幕', 'Full screen is not available here': '這裡無法使用全螢幕',
+  'Game alerts': '遊戲警報',
+  'Banners, alarm sounds, the red screen flash and spoken alerts. When off, the alert key still jumps to where the last alert happened.': '包含橫幅、警報音效、畫面紅光閃爍和語音警報。關掉後，「跳到最近警報」按鍵仍然可以把畫面移到最近一次警報的位置。',
+  'Allowed {min} – {max}': '可設定範圍 {min} – {max}',
+  'Tools': '工具', 'Put down {tool}': '放下{tool}', 'Deselect': '取消選擇', 'Remove': '移除',
 };
