@@ -1094,10 +1094,13 @@ function openHelp() {
       h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { text: tl('Keyboard settings'), onclick: () => openSettings('keys') }), h('button', { class: 'primary', text: tl('Got it'), onclick: closeModal })));
   });
 }
-function openSolo() {
+// Library maps picked for vs-computer games in this visit: they stay in the map list, newest picked on top of them.
+let soloLib = [];
+function openSolo(pickIdx) {
   modal(b => {
-    const maps = mapChoices();
-    const ms = h('select', { id: 'soloMap' }); maps.forEach((m, i) => ms.append(h('option', { value: i, text: mapLabel(m) })));
+    const maps = [...mapChoices(), ...soloLib];
+    const ms = h('select', { id: 'soloMap' }); maps.forEach((m, i) => ms.append(h('option', { value: i, text: (m.libId ? '☁ ' : '') + mapLabel(m) })));
+    if (Number.isInteger(pickIdx) && soloLib[pickIdx]) ms.value = String(mapChoices().length + pickIdx);
     const mode = h('select', { id: 'soloMode' });
     const fill = () => {
       const m = decodeMap(maps[ms.value].code), n = m ? m.starts.length : 2; mode.replaceChildren();
@@ -1136,10 +1139,13 @@ function openSolo() {
       h('div', { class: 'row' }, h('label', { style: 'min-width:70px', text: tl('Difficulty') }), dRow), dNote,
       h('div', { class: 'row' }, h('label', { for: 'soloGold', style: 'min-width:70px', text: tl('Your start') }), sg, sl),
       h('label', { class: 'row', for: 'soloFog', style: 'color:var(--ink);font-size:16px' }, fog, tl('Fog of war')),
-      WEB && WEB.maps && me.id ? h('button', { text: tl('Pick from the map library'), onclick: () => openLibrary((m, code) => { remember(); const dm = decodeMap(code); if (dm) { dm.libId = m.id; startLocal(dm, dm.starts.length >= 4 ? 'coop' : 'duel', pk.value, fog.checked, opts()); } }) }) : '',
+      WEB && WEB.maps && me.id ? h('button', { text: tl('Pick from the map library'), onclick: () => { remember(); openLibrary((m, code) => {
+        // back to this window with the picked map selected; the game starts from Start
+        soloLib = [{ name: m.name, code, libId: m.id }, ...soloLib.filter(x => x.libId !== m.id)].slice(0, 8); openSolo(0);
+      }, () => openSolo(ms.value >= mapChoices().length ? ms.value - mapChoices().length : null)); } }) : '',
       h('button', { class: 'primary', text: tl('Start'), onclick: () => {
         remember();
-        const m = decodeMap(maps[ms.value].code); if (m) startLocal(m, mode.value, pk.value, fog.checked, opts());
+        const pick = maps[ms.value], m = decodeMap(pick.code); if (m) { if (pick.libId) m.libId = pick.libId; startLocal(m, mode.value, pk.value, fog.checked, opts()); }
       } }));
   });
 }
@@ -1205,8 +1211,11 @@ async function openLadder() {
   t.append(tb); b.append(rows.length ? t : h('p', { text: tl('No ranked players yet.') }), h('button', { class: 'primary', text: tl('Close'), onclick: closeModal }));
 }
 // Shared map library (website only). onPick(entry, code) is called with a validated map code.
-async function openLibrary(onPick) {
+// onBack: where Close goes (default: just close the window).
+async function openLibrary(onPick, onBack) {
   let sort = 'createdAt', all = [], q = '';
+  // a list that arrives after the player has left the library must not cover the window they went back to
+  const tok = {}, here = () => $('#mbody').libTok === tok, leaveLib = () => { $('#mbody').libTok = null; onBack ? onBack() : closeModal(); };
   const draw = () => {
     const b = $('#mbody'); b.replaceChildren(h('h2', { text: tl('Map library') }));
     const tabs = h('div', { class: 'tabs' }, ...[['createdAt', 'Newest'], ['plays', 'Most played']].map(([k, t]) => h('button', { class: sort === k ? 'on' : '', text: tl(t), onclick: () => { sort = k; load(); } })));
@@ -1217,15 +1226,15 @@ async function openLibrary(onPick) {
       const items = all.filter(m => !q || String(m.name).toLowerCase().includes(q.toLowerCase()));
       if (!items.length) box.append(h('p', { class: 'note', text: tl(all.length ? 'No maps match.' : 'No maps published yet. Publish one from the editor.') }));
       for (const m of items) box.append(h('div', { class: 'row' }, h('div', {}, h('b', { text: String(m.name) }), h('div', { class: 'meta', text: tl('{size}×{size} · {starts} starts · {camps} camps · by {author} · played {plays}×', { size: m.size, starts: m.starts, camps: m.camps || 0, author: m.authorName || tl('Player'), plays: m.plays | 0 }) })),
-        h('div', { class: 'row' }, h('button', { class: 'primary', text: tl('Use'), onclick: () => { if (!decodeMap(m.code)) return toast(tl('That map is damaged')); closeModal(); onPick(m, m.code); } }),
+        h('div', { class: 'row' }, h('button', { class: 'primary', text: tl('Use'), onclick: () => { if (!decodeMap(m.code)) return toast(tl('That map is damaged')); $('#mbody').libTok = null; if (!onBack) closeModal(); onPick(m, m.code); } }),
           m.author === me.id ? h('button', { text: tl('Delete'), onclick: async () => { await WEB.maps.remove(m.id).catch(() => toast(tl('Delete failed'))); load(); } }) : null)));
     };
-    b.append(tabs, search, box, h('button', { text: tl('Close'), onclick: closeModal })); list();
+    b.append(tabs, search, box, h('button', { text: tl(onBack ? 'Back' : 'Close'), onclick: leaveLib })); list();
   };
-  const load = async () => { try { all = await WEB.maps.list(sort); } catch { all = []; toast(tl('Could not load the library')); } draw(); };
-  modal(b => b.append(h('h2', { text: tl('Map library') }), h('p', { class: 'note', text: tl('Loading…') }))); load();
+  const load = async () => { try { all = await WEB.maps.list(sort); } catch { all = []; if (here()) toast(tl('Could not load the library')); } if (here()) draw(); };
+  modal(b => b.append(h('h2', { text: tl('Map library') }), h('p', { class: 'note', text: tl('Loading…') }), h('button', { text: tl(onBack ? 'Back' : 'Close'), onclick: leaveLib }))); $('#mbody').libTok = tok; load();
 }
-$('#bSolo').onclick = openSolo;
+$('#bSolo').onclick = () => openSolo();
 $('#langSel').onchange = e => changeLang(e.target.value);
 // Switch language and redraw everything that holds text.
 function changeLang(code) {
