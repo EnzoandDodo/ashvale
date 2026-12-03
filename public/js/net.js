@@ -1,5 +1,6 @@
 // Listen-server networking over the artifact platform's `room` capability.
 // The host browser runs the Sim; clients send commands and render host snapshots.
+import { VERSION } from './version.js';
 import { enc1, enc2, dec1, dec2, encodeMap, decodeMap, KINDS, KI, HEROES, randomHero, DIFFS, START_GOLD, START_LUMBER } from './data.js';
 
 export function claudeUse(name, ms = 10000) {
@@ -48,7 +49,7 @@ export function decodeSnap(parts) {
     const ents = []; for (const p of parts) if (typeof p.d === 'string') unpackEnts(p.d, ents);
     const tr = []; const ts = str(H.tr, 20000); for (let i = 0; i + 1 < ts.length; i += 2) tr.push(dec2(ts, i));
     const arr = (v, n) => Array.isArray(v) ? v.slice(0, n) : [];
-    const r = arr(H.r, 4).map(p => arr(p, 9).map(v => +v || 0));
+    const r = arr(H.r, 4).map(p => arr(p, 10).map(v => +v || 0));
     const fx = arr(H.fx, 80).filter(Array.isArray).map(f => ({ i: +f[0] || 0, k: str(f[1], 8), x: (+f[2] || 0) / 10, z: (+f[3] || 0) / 10, o: +f[4], v: +f[5] || 0 }));
     const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
     return { t: +H.t || 0, r, hs: obj(H.hs), q: obj(H.q), bf: obj(H.bf), tr, fx, ov: H.ov && typeof H.ov === 'object' ? { team: +H.ov.team } : null, ents };
@@ -75,7 +76,7 @@ export class HostServer {
   push() {
     const lob = { st: this.st, sid: this.sid, map: this.mapName, max: this.maxSlots, fog: this.fog ? 1 : 0, ranked: this.ranked ? 1 : 0, diff: this.diff, sg: this.sg, sl: this.sl,
       slots: this.slots.map(s => ({ t: s.t, team: s.team, peer: s.peer || null, by: s.by || null, nm: s.nm || '', host: s.host ? 1 : 0, gone: s.gone ? 1 : 0, pick: s.pick || 'random', hero: s.hero || null })) };
-    this.R.presence({ role: 'host', code: this.code, lob }).catch(() => {});
+    this.R.presence({ role: 'host', code: this.code, v: VERSION, lob }).catch(() => {});
     this.cb.change();
   }
   slotOf(p) { return this.slots.findIndex(s => s.t === 'h' && !s.host && ((p.by && s.by === p.by) || (p.peer && s.peer === p.peer))); }
@@ -85,6 +86,8 @@ export class HostServer {
       if (p.sameTab || p.kind !== 'viewer') continue;
       const pr = p.presence || {};
       if (pr.role !== 'client' || pr.code !== this.code) continue;
+      // A player on another game version is not seated: the two copies of the game would disagree.
+      if (pr.v !== VERSION) { if (this.cb.version && !(this.badVer = this.badVer || new Set()).has(p.peer)) { this.badVer.add(p.peer); this.cb.version(str(pr.v, 16), str(pr.nm)); } continue; }
       let i = this.slotOf(p);
       if (i >= 0) {
         const s = this.slots[i]; if (s.peer !== p.peer || s.gone) { s.peer = p.peer; s.gone = 0; dirty = true; }
@@ -145,7 +148,7 @@ export class ClientConn {
       R.onPeers(() => this.scan()),
       R.on('map', m => this.onMap(m)), R.on('start', m => this.onStart(m)), R.on('snap', m => this.onSnap(m)),
     ];
-    this.pres = { role: 'client', code, nm: str(me.nm), need: null, pick: validPick(me.pick), ing: null };
+    this.pres = { role: 'client', code, v: VERSION, nm: str(me.nm), need: null, pick: validPick(me.pick), ing: null };
     R.presence(this.pres).catch(() => {});
     this.timer = setTimeout(() => { if (!this.hostPeer) this.cb.noHost(); }, 7000);
   }
@@ -154,6 +157,8 @@ export class ClientConn {
     const mine = peers.find(p => p.sameTab); if (mine) this.myPeer = mine.peer;
     const hosts = peers.filter(p => !p.sameTab && p.presence && p.presence.role === 'host' && p.presence.code === this.code).sort((a, b) => a.peer < b.peer ? -1 : 1);
     const h = hosts[0];
+    // The host runs another game version: stop here and let the player know who has to refresh.
+    if (h && h.presence.v !== VERSION) { if (!this.badVer) { this.badVer = true; clearTimeout(this.timer); this.cb.version(str(h.presence.v, 16)); } return; }
     if (!h) { if (this.hadHost) { this.hadHost = false; this.cb.hostLost(); } return; }
     if (this.hostPeer && this.hostPeer !== h.peer) { this.lastSeq = 0; this.snaps.clear(); }
     if (!this.hadHost && this.started) this.cb.hostBack && this.cb.hostBack();

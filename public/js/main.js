@@ -3,6 +3,7 @@ import { Alerts } from './alerts.js';
 import { audio } from './audio.js';
 import { tl, setLang, getLang, detectLang, LANG_NAMES } from './i18n.js';
 import { Sim } from './sim.js';
+import { VERSION } from './version.js';
 import { HostServer, ClientConn, claudeUse, newCode, cleanCode, ROOM_PREFIX, validPick, validDiff, validGold, validLumber } from './net.js';
 import { KINDS, KI, TEAM_COLORS, SLOT_NAMES, TILES, HERO_XP, heroMaxHp, heroMaxMana, defaultMap, encodeMap, decodeMap, cloneMap, blankMap, footprint, validateMap, FACTIONS, ABIL, HEROES, heroFac, randomHero, CAMPS, CREEP, NEUTRAL, upgradable, heroDmg, healAmt, DIFFS, START_GOLD, START_LUMBER, JOB, BUFF, canRank, maxHpOf, applyRules, cleanRules, kindFields, abilFields, kField, baseKind, baseAbil, mineGold, MINE_GOLD } from './data.js';
 
@@ -1158,7 +1159,7 @@ function leave() {
   if (conn) { conn.close(); conn = null; }
   if (chatUnsub) { chatUnsub(); chatUnsub = null; } closeChat();
   clientLob = null; $('#over').classList.remove('on');
-  startAttract(); showScreen('title');
+  startAttract(); showScreen('title'); checkVersion();
 }
 
 // ---------- title + identity ----------
@@ -1216,7 +1217,7 @@ $('#langSel').onchange = e => changeLang(e.target.value);
 // Switch language and redraw everything that holds text.
 function changeLang(code) {
   settings.lang = setLang(code); store.set('settings', settings);
-  applyStatic(); renderWho(); renderNet(); applySound();
+  applyStatic(); renderWho(); renderNet(); applySound(); verChecked = 0; checkVersion();
   if (view.backend) $('#gpu').textContent = gpuText();
   $('#chatTo').textContent = tl(chatTeam ? 'Team' : 'All');
   cardSig = ''; infoSig = ''; $('#jobs').replaceChildren(); toolTitles(); if (G) { G.hudT = 0; G.plT = 0; if (G.target) G.setTarget(G.target); }
@@ -1292,6 +1293,7 @@ async function joinGame() {
     snap: s => { if (G && G.mode === 'client') { view.apply(s); G.onSnap(s); } },
     hostLost: () => hostLost(),
     hostBack: () => { if (G && G.mode === 'client') { clearTimeout(G.migTimer); toast(tl('Game resumed with a new host')); } },
+    version: hv => { leave(); versionBox(hv, true); },
     noHost: () => { if (!clientLob) $('#lStatus').textContent = tl('No host found in room {code} yet. Check the code with the host.', { code: code.toUpperCase() }); },
     error: () => toast(tl('You need Contributor access to this page to send orders. Ask the owner to share it with you.')),
   });
@@ -1304,8 +1306,44 @@ function hostCb() {
     change: () => { if ($('#lobby').classList.contains('on')) renderLobby(); },
     command: (i, c) => { if (G && G.sim && G.mode === 'host') G.sim.command(i, c); },
     error: () => toast(tl('This account cannot send game updates here. Ask the page owner for Contributor access.')),
+    version: (v, nm) => newer(v, VERSION)
+      ? versionBox(v, false)
+      : toast(tl('{name} has an older game version ({v}) and cannot join. Ask them to refresh the page.', { name: nm || tl('A player'), v: v ? 'v' + v : tl('old version') })),
   };
 }
+// ---------- versions ----------
+// '1.10.0' is newer than '1.9.2'; a missing version (pages from before versions existed) is the oldest.
+function newer(a, b) {
+  const p = s => String(s || '0').split('.').map(n => +n || 0);
+  const x = p(a), y = p(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+// Someone in an online room runs another version. If ours is older we refresh; if theirs is, they must.
+// asClient: we tried to join (the other side is the host); otherwise someone tried to join our room.
+function versionBox(other, asClient) {
+  const mineOld = newer(other, VERSION), ov = other ? 'v' + other : tl('old version');
+  modal(b => {
+    b.append(h('h2', { text: tl('Different game version') }),
+      h('p', { text: mineOld
+        ? tl(asClient ? 'The host has a newer version of the game ({other}) than you ({mine}). Refresh the page to update, then join again.' : 'A player joined with a newer version of the game ({other}) than yours ({mine}). Refresh the page to update, then host the room again.', { other: ov, mine: 'v' + VERSION })
+        : tl('The host has an older version of the game ({other}) than you ({mine}). Ask the host to refresh the page and host the room again.', { other: ov, mine: 'v' + VERSION }) }),
+      h('div', { class: 'row' }, mineOld ? h('button', { class: 'primary', text: tl('Refresh now'), onclick: () => location.reload() }) : null,
+        h('button', { text: tl('Close'), onclick: () => closeModal() })));
+  });
+}
+// The title screen shows this page's version, and checks now and then whether the site has a newer one.
+let verChecked = 0;
+async function checkVersion() {
+  $('#verNo').textContent = tl('Version {v}', { v: 'v' + VERSION });
+  if (Date.now() - verChecked < 60000) return; verChecked = Date.now();
+  try {
+    const src = await (await fetch('js/version.js', { cache: 'no-store' })).text(), m = src.match(/VERSION\s*=\s*'([0-9.]+)'/);
+    const up = m && newer(m[1], VERSION);
+    $('#verNew').hidden = !up; if (up) $('#verNew').textContent = tl('New version {v} available — tap to refresh', { v: 'v' + m[1] });
+  } catch { /* offline: keep what we show */ }
+}
+$('#verNew').onclick = () => location.reload();
 // Host migration: when the host disappears mid-game, the client with the lowest peer label rebuilds the game from its last snapshot and hosts it.
 function hostLost() {
   if (!G || G.mode !== 'client' || !conn || !G.snap) { toast(tl('The host left')); leave(); return; }
@@ -1739,7 +1777,7 @@ async function boot() {
   try { await view.init({ shadows: settings.shadows, bloom: settings.bloom, scale: settings.scale, forceWebGL: forceWebGL() }); }
   catch (e) { console.error(e); $('#boot').textContent = tl('This browser cannot start WebGPU or WebGL 2. Try a recent Chrome, Edge or Safari.'); return; }
   $('#gpu').textContent = gpuText();
-  startAttract(); showScreen('title'); renderNet(); renderWho();
+  startAttract(); showScreen('title'); renderNet(); renderWho(); checkVersion();
   applySound();
   $('#boot').remove();
   requestAnimationFrame(loop);
