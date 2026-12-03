@@ -1086,7 +1086,18 @@ function openSolo() {
       if (n >= 4) mode.append(h('option', { value: 'coop', text: tl('2 vs 2 · you and a computer ally') }));
       if (n >= 3) mode.append(h('option', { value: 'ffa', text: tl('Free-for-all · {n} computers', { n: n - 1 }) }));
     };
-    ms.onchange = fill; fill();
+    // One hero choice per computer player in the chosen map and mode.
+    const aiBox = h('div', { class: 'aiheroes' }), aiPicks = [...(Array.isArray(settings.aiPick) ? settings.aiPick : [])];
+    const fillAI = () => {
+      const m = decodeMap(maps[ms.value].code), n = m ? m.starts.length : 2; aiBox.replaceChildren();
+      for (let i = 1; i < 4; i++) {
+        if (i >= n || (mode.value === 'duel' && i > 1)) continue;
+        const ally = mode.value === 'coop' && i === 1, sel = pickSelect('soloAI' + i, aiPicks[i] || 'random');
+        sel.onchange = () => { aiPicks[i] = sel.value; };
+        aiBox.append(h('div', { class: 'row' }, h('label', { for: 'soloAI' + i, style: 'min-width:70px', text: tl(ally ? '{slot} · ally' : '{slot} · enemy', { slot: sn(i) }) }), sel));
+      }
+    };
+    ms.onchange = () => { fill(); fillAI(); }; mode.onchange = fillAI; fill(); fillAI();
     const pk = pickSelect('soloPick', settings.pick), fog = h('input', { type: 'checkbox', id: 'soloFog', style: 'width:22px;height:22px;min-height:0' }); fog.checked = settings.fog;
     let diff = validDiff(settings.diff);
     const dRow = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': tl('Difficulty') }), dNote = h('p', { class: 'note diffnote' });
@@ -1094,11 +1105,12 @@ function openSolo() {
     DIFFS.forEach((D, i) => dRow.append(h('button', { role: 'radio', class: 'd' + i, text: tl(D.name), onclick: () => { diff = i; paint(); } }))); paint();
     const money = (id, list, val, unit) => { const s = h('select', { id }); for (const v of list) s.append(h('option', { value: v, text: `${v.toLocaleString()} ${tl(unit)}` })); s.value = String(val); return s; };
     const sg = money('soloGold', START_GOLD, validGold(settings.sg), 'gold'), sl = money('soloWood', START_LUMBER, validLumber(settings.sl), 'lumber');
-    const opts = () => ({ diff, gold: +sg.value, lumber: +sl.value });
-    const remember = () => { settings.pick = pk.value; settings.fog = fog.checked; settings.diff = diff; settings.sg = +sg.value; settings.sl = +sl.value; store.set('settings', settings); };
+    const opts = () => ({ diff, gold: +sg.value, lumber: +sl.value, ai: aiPicks });
+    const remember = () => { settings.aiPick = aiPicks.slice(0, 4).map(v => v === 'random' || HEROES.includes(v) ? v : 'random'); settings.pick = pk.value; settings.fog = fog.checked; settings.diff = diff; settings.sg = +sg.value; settings.sl = +sl.value; store.set('settings', settings); };
     b.append(h('h2', { text: tl('Play vs computer') }), h('div', { class: 'row' }, h('label', { for: 'soloMap', style: 'min-width:70px', text: tl('Map') }), ms),
       h('div', { class: 'row' }, h('label', { for: 'soloMode', style: 'min-width:70px', text: tl('Mode') }), mode),
       h('div', { class: 'row' }, h('label', { for: 'soloPick', style: 'min-width:70px', text: tl('Hero') }), pk),
+      h('p', { class: 'note', style: 'margin:4px 0 0', text: tl('Computer heroes') }), aiBox,
       h('div', { class: 'row' }, h('label', { style: 'min-width:70px', text: tl('Difficulty') }), dRow), dNote,
       h('div', { class: 'row' }, h('label', { for: 'soloGold', style: 'min-width:70px', text: tl('Your start') }), sg, sl),
       h('label', { class: 'row', for: 'soloFog', style: 'color:var(--ink);font-size:16px' }, fog, tl('Fog of war')),
@@ -1109,9 +1121,10 @@ function openSolo() {
       } }));
   });
 }
-function startLocal(map, mode, pick = settings.pick, fog = settings.fog, o = { diff: settings.diff, gold: settings.sg, lumber: settings.sl }) {
+function startLocal(map, mode, pick = settings.pick, fog = settings.fog, o = { diff: settings.diff, gold: settings.sg, lumber: settings.sl, ai: settings.aiPick }) {
   const n = map.starts.length, diff = validDiff(o.diff), slots = [{ t: 'h', team: 1, hero: pick === 'random' || !HEROES.includes(pick) ? randomHero() : pick }];
-  for (let i = 1; i < 4; i++) slots.push(i >= n || (mode === 'duel' && i > 1) ? { t: 'c', team: 2, hero: 'warden' } : { t: 'a', team: mode === 'coop' ? (i === 1 ? 1 : 2) : mode === 'ffa' ? i + 1 : 2, hero: randomHero(), diff });
+  const aiHero = i => { const v = o.ai && o.ai[i]; return HEROES.includes(v) ? v : randomHero(); }; // a chosen hero for each computer, or random
+  for (let i = 1; i < 4; i++) slots.push(i >= n || (mode === 'duel' && i > 1) ? { t: 'c', team: 2, hero: 'warden' } : { t: 'a', team: mode === 'coop' ? (i === 1 ? 1 : 2) : mode === 'ffa' ? i + 1 : 2, hero: aiHero(i), diff });
   startGame('local', map, slots, 0, fog, false, { gold: validGold(o.gold), lumber: validLumber(o.lumber), diff });
 }
 function startGame(mode, map, slots, mySlot, fog, ranked, opts = {}) {
