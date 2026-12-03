@@ -1093,6 +1093,9 @@ function openSolo() {
       const m = decodeMap(maps[ms.value].code), n = m ? m.starts.length : 2; mode.replaceChildren();
       mode.append(h('option', { value: 'duel', text: tl('1 vs 1 computer') }));
       if (n >= 4) mode.append(h('option', { value: 'coop', text: tl('2 vs 2 · you and a computer ally') }));
+      // Harder: the computers team up against you alone.
+      if (n >= 3) mode.append(h('option', { value: 'v2', text: tl('1 vs 2 · two allied computers') }));
+      if (n >= 4) mode.append(h('option', { value: 'v3', text: tl('1 vs 3 · three allied computers') }));
       if (n >= 3) mode.append(h('option', { value: 'ffa', text: tl('Free-for-all · {n} computers', { n: n - 1 }) }));
     };
     // One hero choice per computer player in the chosen map and mode.
@@ -1100,7 +1103,7 @@ function openSolo() {
     const fillAI = () => {
       const m = decodeMap(maps[ms.value].code), n = m ? m.starts.length : 2; aiBox.replaceChildren();
       for (let i = 1; i < 4; i++) {
-        if (i >= n || (mode.value === 'duel' && i > 1)) continue;
+        if (i >= n || (mode.value === 'duel' && i > 1) || (mode.value === 'v2' && i > 2)) continue;
         const ally = mode.value === 'coop' && i === 1, sel = pickSelect('soloAI' + i, aiPicks[i] || 'random');
         sel.onchange = () => { aiPicks[i] = sel.value; };
         aiBox.append(h('div', { class: 'row' }, h('label', { for: 'soloAI' + i, style: 'min-width:70px', text: tl(ally ? '{slot} · ally' : '{slot} · enemy', { slot: sn(i) }) }), sel));
@@ -1133,7 +1136,7 @@ function openSolo() {
 function startLocal(map, mode, pick = settings.pick, fog = settings.fog, o = { diff: settings.diff, gold: settings.sg, lumber: settings.sl, ai: settings.aiPick }) {
   const n = map.starts.length, diff = validDiff(o.diff), slots = [{ t: 'h', team: 1, hero: pick === 'random' || !HEROES.includes(pick) ? randomHero() : pick }];
   const aiHero = i => { const v = o.ai && o.ai[i]; return HEROES.includes(v) ? v : randomHero(); }; // a chosen hero for each computer, or random
-  for (let i = 1; i < 4; i++) slots.push(i >= n || (mode === 'duel' && i > 1) ? { t: 'c', team: 2, hero: 'warden' } : { t: 'a', team: mode === 'coop' ? (i === 1 ? 1 : 2) : mode === 'ffa' ? i + 1 : 2, hero: aiHero(i), diff });
+  for (let i = 1; i < 4; i++) slots.push(i >= n || (mode === 'duel' && i > 1) || (mode === 'v2' && i > 2) || (mode === 'v3' && n < 4) ? { t: 'c', team: 2, hero: 'warden' } : { t: 'a', team: mode === 'coop' ? (i === 1 ? 1 : 2) : mode === 'ffa' ? i + 1 : 2, hero: aiHero(i), diff });
   startGame('local', map, slots, 0, fog, false, { gold: validGold(o.gold), lumber: validLumber(o.lumber), diff });
 }
 function startGame(mode, map, slots, mySlot, fog, ranked, opts = {}) {

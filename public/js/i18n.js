@@ -135,7 +135,7 @@ const ZH = {
   'Tap': '點一下', 'Select a unit, or command the selection': '選取單位，或對已選單位下指令', 'Drag / pinch': '拖曳／雙指縮放', 'Scroll / zoom': '捲動／縮放',
   'Long press': '長按', 'Select all of that type': '選取所有同類單位', 'BOX, then drag': '按「框選」後拖曳', 'Select a group': '框選一群單位',
   'ADD': '加選', 'Tap units to add them': '點單位加入選取', 'Tap to place the outline, tap it again to build': '點一下放置輪廓，再點一次開始建造',
-  'Mode': '模式', 'Start': '開始', '1 vs 1 computer': '1 對 1 電腦', '2 vs 2 · you and a computer ally': '2 對 2 · 你與電腦盟友', 'Free-for-all · {n} computers': '混戰 · {n} 個電腦',
+  'Mode': '模式', 'Start': '開始', '1 vs 1 computer': '1 對 1 電腦', '2 vs 2 · you and a computer ally': '2 對 2 · 你與電腦盟友', 'Free-for-all · {n} computers': '混戰 · {n} 個電腦', '1 vs 2 · two allied computers': '1 對 2 · 兩個電腦聯手', '1 vs 3 · three allied computers': '1 對 3 · 三個電腦聯手',
   'Pick from the map library': '從地圖庫選擇',
 
   // ---- ladder and library ----
