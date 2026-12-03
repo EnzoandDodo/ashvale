@@ -4,7 +4,7 @@ import { audio } from './audio.js';
 import { tl, setLang, getLang, detectLang, LANG_NAMES } from './i18n.js';
 import { Sim } from './sim.js';
 import { HostServer, ClientConn, claudeUse, newCode, cleanCode, ROOM_PREFIX, validPick, validDiff, validGold, validLumber } from './net.js';
-import { KINDS, KI, TEAM_COLORS, SLOT_NAMES, TILES, HERO_XP, heroMaxHp, heroMaxMana, defaultMap, encodeMap, decodeMap, cloneMap, blankMap, footprint, validateMap, FACTIONS, ABIL, HEROES, heroFac, randomHero, CAMPS, CREEP, NEUTRAL, upgradable, heroDmg, DIFFS, START_GOLD, START_LUMBER, JOB, BUFF, canRank, maxHpOf, applyRules, cleanRules, kindFields, abilFields, kField, baseKind, baseAbil, mineGold, MINE_GOLD } from './data.js';
+import { KINDS, KI, TEAM_COLORS, SLOT_NAMES, TILES, HERO_XP, heroMaxHp, heroMaxMana, defaultMap, encodeMap, decodeMap, cloneMap, blankMap, footprint, validateMap, FACTIONS, ABIL, HEROES, heroFac, randomHero, CAMPS, CREEP, NEUTRAL, upgradable, heroDmg, healAmt, DIFFS, START_GOLD, START_LUMBER, JOB, BUFF, canRank, maxHpOf, applyRules, cleanRules, kindFields, abilFields, kField, baseKind, baseAbil, mineGold, MINE_GOLD } from './data.js';
 
 {
 const $ = s => document.querySelector(s);
@@ -71,6 +71,7 @@ const PATHS = {
   frenzy: '<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 1.5-4.5 3-6 0 2 1 3 2 3 0-3-.5-6 1-9z"/>',
   snare: '<path d="M4 20c4-1 5-5 4-9 3 2 3 6 2 9h3c-1-4 0-9 4-12-1 4 0 9 3 12z"/>',
   upw: '<path d="M14 2h2l1 7-7 7-2-2 7-7zM6 15l3 3-3 3-3-3zM18 14l3 3h-2v5h-2v-5h-2z"/>',
+  uph: '<path d="M9 3h4v5h5v4h-5v5H9v-5H4V8h5zM19 13l3 3h-2v6h-2v-6h-2z"/>',
   upa: '<path d="M10 2 3 5v6c0 5 3 9 7 11 4-2 7-6 7-11V5zM19 9l3 3h-2v6h-2v-6h-2z"/>',
   chat: '<path d="M3 4h18v12H8l-5 4z"/>',
   bulwark: '<path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5zm0 3.2 5 1.9V11c0 3.4-2.1 6.5-5 7.9z"/>',
@@ -88,7 +89,7 @@ const PATHS = {
   demolish: '<path d="M3 21h18v1.6H3zM5 19.5V11l3-2.5 2 2 1.5-3.5L14 9l1.2-3.2L19 9v10.5h-3.6v-3.3l-1.7 1.3-1.6-2.6-1.8 2.1-1.4-1.7-1.6 1.4v2.8zM16.5 2.5l1.4 1.4-2 2-1.4-1.4zM20.5 5.5v2h-2.4v-2zM12 2h2v2.6h-2z"/>',
   mute: '<path d="M3 9h4l5-4v14l-5-4H3zm12.3.7 1.4-1.4 2.3 2.3 2.3-2.3 1.4 1.4-2.3 2.3 2.3 2.3-1.4 1.4-2.3-2.3-2.3 2.3-1.4-1.4 2.3-2.3z"/>',
 };
-const ICON_ALIAS = { wolves: 'paw', spearman: 'spearman', gatherer: 'worker', bonecraft: 'forge', warcamp: 'barracks', ashwolf: 'paw', spiritwolf: 'paw', hexer: 'seer', stonehide: 'rock', upw1: 'upw', upw2: 'upw', upa1: 'upa', upa2: 'upa' };
+const ICON_ALIAS = { wolves: 'paw', spearman: 'spearman', gatherer: 'worker', bonecraft: 'forge', warcamp: 'barracks', ashwolf: 'paw', spiritwolf: 'paw', hexer: 'seer', stonehide: 'rock', ...Object.fromEntries(['w', 'a', 'h'].flatMap(t => [1, 2, 3, 4, 5].map(n => ['up' + t + n, 'up' + t]))) };
 const icon = n => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${PATHS[ICON_ALIAS[n] || n] || PATHS.worker}</svg>`;
 const store = {
   get(k, d) { try { const v = localStorage.getItem('ashvale.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -125,6 +126,7 @@ const ACTIONS = [
   ['t_healer', 'Buildings', 'Train Priest / Grove Mender', 'KeyE', 'barracks'],
   ['r_w', 'Buildings', 'Research weapons', 'KeyQ', 'forge'],
   ['r_a', 'Buildings', 'Research armor', 'KeyW', 'forge'],
+  ['r_h', 'Buildings', 'Research healing', 'KeyE', 'forge'],
   ['rally', 'Buildings', 'Set rally point', 'KeyR', 'hall,barracks'],
   ['cancelq', 'Buildings', 'Cancel last in queue', 'Backspace', 'hall,barracks,forge'],
   ['demolish', 'Buildings', 'Demolish building / cancel construction', 'Delete', 'hall,barracks,forge,farm,tower'],
@@ -444,10 +446,10 @@ class Game {
         const uk = KI[id]; B[i] = { aid: 't_' + uk.role, icon: id, name: tl('Train {name}', { name: kn(uk) }), desc: kd(uk), cost: uk.cost, food: uk.food,
           dis: poor(uk) || r[2] + uk.food > r[3], act: () => { if (this.canAfford(uk, true)) { this.issue({ k: 'r', b: b.id, kind: id }); this.spendFx(uk); } } };
       });
-      if (k.research) ['w', 'a'].forEach((tr, i) => {
-        const lvl = (tr === 'w' ? r[6] : r[7]) | 0, queued = [...view.ents.values()].some(e => e.o === this.mySlot && ((this.snap.q[e.id] || []).slice(1).some(ki => KINDS[ki].research === tr)));
+      if (k.research) ['w', 'a', 'h'].forEach((tr, i) => {
+        const lvl = r[{ w: 6, a: 7, h: 9 }[tr]] | 0, queued = [...view.ents.values()].some(e => e.o === this.mySlot && ((this.snap.q[e.id] || []).slice(1).some(ki => KINDS[ki].research === tr)));
         const uk = KI[`up${tr}${lvl + 1}`];
-        if (!uk) { B[i] = { aid: 'r_' + tr, icon: 'up' + tr, name: tl(tr === 'w' ? 'Weapons fully upgraded' : 'Armor fully upgraded'), dis: true, act: () => toast(tl('Already at the highest level')) }; return; }
+        if (!uk) { B[i] = { aid: 'r_' + tr, icon: 'up' + tr, name: tl({ w: 'Weapons fully upgraded', a: 'Armor fully upgraded', h: 'Healing fully upgraded' }[tr]), dis: true, act: () => toast(tl('Already at the highest level')) }; return; }
         B[i] = { aid: 'r_' + tr, icon: 'up' + tr, name: tl('Research {name}', { name: kn(uk) }), desc: kd(uk), cost: uk.cost, dis: poor(uk) || queued,
           act: () => { if (queued) return toast(tl('Already researching')); if (this.canAfford(uk)) { this.issue({ k: 'r', b: b.id, kind: uk.id }); this.spendFx(uk); } } };
       });
@@ -645,6 +647,7 @@ function renderInfo(g) {
     if (k.u) box.append(h('p', { class: 'stats', text: [
       tl('Attack {n}', { n: k.hero ? heroDmg(k, e.ex || 1) : k.dmg }) + (upW ? ` (+${upW})` : ''), tl('Armor {n}', { n: k.armor }) + (upA ? ` (+${upA})` : ''),
       k.range > 1 ? tl('Ranged {n}', { n: k.range }) : tl('Melee'), tl('Speed {n}', { n: k.spd }),
+      k.heal ? tl('Heals {n}', { n: healAmt(k, rr[9] | 0, canRank(k) ? e.ex : 1) }) + ((rr[9] | 0) ? ` (${kn(KI['uph' + (rr[9] | 0)])})` : '') : '',
       e.ex && k.worker ? tl(e.ex === 1 ? 'Carrying 10 gold' : 'Carrying 10 lumber') : '', k.bounty ? tl('Bounty {n} gold', { n: k.bounty }) : ''].filter(Boolean).join(' · ') }));
     if (k.b && e.st === 'c') box.append(h('p', { class: 'stats', text: tl('Under construction · {n}%', { n: Math.round(e.ex / 63 * 100) }) }));
     else if (k.b) box.append(h('p', { class: 'stats', text: kd(k) }));
@@ -677,7 +680,7 @@ view.onFx = f => {
   else if (f.k === 'dep' && mine) { view.floater(f.x, f.z, '+' + Math.abs(f.v), f.v > 0 ? '#ffd76a' : '#e0b98a'); const c = $(f.v > 0 ? '#cG' : '#cL'); c.classList.remove('pulse'); void c.offsetWidth; c.classList.add('pulse'); }
   else if (f.k === 'done' && mine) announce({ key: 'done' + f.v + ':' + Math.round(f.x) + ',' + Math.round(f.z), cd: 1, level: 'good', prio: 1, icon: K ? K.id : 'build', text: tl('{name} complete', { name: K ? kn(K) : tl('Building') }), x: f.x, z: f.z, sound: null });
   else if (f.k === 'bounty' && mine) { view.floater(f.x, f.z, '+' + f.v, '#ffd76a'); floatRes('#cG', '+' + f.v); }
-  else if (f.k === 'upg' && mine) announce({ key: 'upg' + f.v, cd: 1, level: 'good', prio: 1, icon: K ? (K.research === 'w' ? 'upw' : 'upa') : 'upw', text: tl('{name} researched', { name: K ? kn(K) : tl('Upgrade') }), sound: null });
+  else if (f.k === 'upg' && mine) announce({ key: 'upg' + f.v, cd: 1, level: 'good', prio: 1, icon: K ? 'up' + K.research : 'upw', text: tl('{name} researched', { name: K ? kn(K) : tl('Upgrade') }), sound: null });
   else if (f.k === 'lvl' && mine) {
     const hero = [...view.ents.values()].find(e => e.o === G.mySlot && KINDS[e.k].hero), hk = hero && KINDS[hero.k];
     const newAb = hk && hk.abil.map(id => ABIL[id]).find(A => (A.lvl || 1) === f.v);
