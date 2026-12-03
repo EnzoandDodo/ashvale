@@ -5,7 +5,7 @@ import { tl, setLang, getLang, detectLang, LANG_NAMES } from './i18n.js';
 import { Sim } from './sim.js';
 import { VERSION } from './version.js';
 import { HostServer, ClientConn, claudeUse, newCode, cleanCode, ROOM_PREFIX, validPick, validDiff, validGold, validLumber } from './net.js';
-import { KINDS, KI, TEAM_COLORS, SLOT_NAMES, TILES, HERO_XP, heroMaxHp, heroMaxMana, defaultMap, encodeMap, decodeMap, cloneMap, blankMap, footprint, validateMap, FACTIONS, ABIL, HEROES, heroFac, randomHero, CAMPS, CREEP, NEUTRAL, upgradable, heroDmg, healAmt, DIFFS, START_GOLD, START_LUMBER, JOB, BUFF, canRank, maxHpOf, applyRules, cleanRules, kindFields, abilFields, kField, baseKind, baseAbil, mineGold, MINE_GOLD } from './data.js';
+import { KINDS, KI, TEAM_COLORS, SLOT_NAMES, TILES, HERO_XP, heroMaxHp, heroMaxMana, defaultMap, encodeMap, decodeMap, cloneMap, blankMap, footprint, validateMap, BUILTIN_MAPS, FACTIONS, ABIL, HEROES, heroFac, randomHero, CAMPS, CREEP, NEUTRAL, upgradable, heroDmg, healAmt, DIFFS, START_GOLD, START_LUMBER, JOB, BUFF, canRank, maxHpOf, applyRules, cleanRules, kindFields, abilFields, kField, baseKind, baseAbil, mineGold, MINE_GOLD } from './data.js';
 
 {
 const $ = s => document.querySelector(s);
@@ -96,8 +96,10 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('ashvale.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('ashvale.' + k, JSON.stringify(v)); return true; } catch { return false; } },
 };
-const settings = Object.assign({ alerts: true, shadows: true, bloom: true, ui: 'auto', edge: true, scale: 1, nick: '', pick: 'random', fog: true, music: 0.5, sfx: 0.8, muted: false,
+const settings = Object.assign({ banners: true, shadows: true, bloom: true, ui: 'auto', edge: true, scale: 1, nick: '', pick: 'random', fog: true, music: 0.5, sfx: 0.8, muted: false,
   diff: 1, sg: 500, sl: 200, keys: {}, fof: true, jobs: 'all', voice: 'all', voiceVol: 1, fightMove: true, autoWork: true, autoArmy: true, autoHelp: true, webgl: false }, store.get('settings', {}));
+// Older pages had one switch for all alerts: keep a player's 'off' as both banners and voice off.
+if (settings.alerts === false) { settings.banners = false; settings.voice = 'off'; } delete settings.alerts;
 // Which renderer the game asks for: WebGL 2 when compatibility mode is on (or ?gl=1 is in the address), else WebGPU with automatic fallback.
 const forceWebGL = () => !!settings.webgl || /[?&]gl=1/.test(location.search);
 const gpuText = () => tl(view.backend === 'WebGPU' ? 'Rendering with WebGPU' : forceWebGL() ? 'Compatibility mode: rendering with WebGL 2' : 'WebGPU unavailable here, using WebGL 2');
@@ -167,7 +169,11 @@ const keyName = combo => {
   return [...parts, base].join('+');
 };
 const clashes = (a, b) => a.ctx.includes('g') || b.ctx.includes('g') || a.ctx.some(c => b.ctx.includes(c));
-const mapName = n => n === 'Ashvale Crossing' ? tl(n) : n;
+// Built-in maps are generated once: [{ name, code }]
+const BUILTIN = BUILTIN_MAPS.map(f => { const m = f(); return { name: m.name, code: encodeMap(m) }; }), BUILTIN_NAMES = BUILTIN.map(m => m.name);
+const mapName = n => BUILTIN_NAMES.includes(n) ? tl(n) : n;
+// "Ember Glade · 32×32 · 2 players", for map pickers
+const mapLabel = m => { const d = decodeMap(m.code); return d ? `${mapName(m.name)} · ${d.w}×${d.h} · ${tl('{n} players', { n: d.starts.length })}` : mapName(m.name); };
 const kn = k => k ? tl(k.name) : '', kd = k => k && k.desc ? tl(k.desc) : '', sn = i => tl(SLOT_NAMES[i] || '');
 const pickLabel = v => v === 'random' ? tl('Random hero') : `${tl(FACTIONS[heroFac(v)].name)} · ${tl(KI[v].name)}`;
 const pickSelect = (id, val) => { const s = h('select', { id }); for (const v of ['random', ...HEROES]) s.append(h('option', { value: v, text: pickLabel(v) })); s.value = val; return s; };
@@ -235,7 +241,7 @@ function slotLabel(s, i, mine) {
 }
 const savedMaps = () => store.get('maps', {});
 function mapChoices() {
-  const out = [{ name: tl('Ashvale Crossing'), code: encodeMap(defaultMap()), builtin: true }];
+  const out = BUILTIN.map(m => ({ ...m, builtin: true }));
   for (const [name, code] of Object.entries(savedMaps())) if (decodeMap(code)) out.push({ name, code });
   return out;
 }
@@ -988,7 +994,7 @@ function openSettings(tab) {
   modal(b => {
     b.classList.add('wide');
     b.append(h('h2', { text: tl('Settings') }));
-    const tabs = [['general', 'General'], ['display', 'Display and alerts'], ['sound', 'Sound and voice'], ['keys', 'Keyboard']];
+    const tabs = [['general', 'General'], ['display', 'Display and alerts'], ['sound', 'Sound and music'], ['keys', 'Keyboard']];
     const bar = h('div', { class: 'tabs', role: 'tablist' }), panes = {};
     const show = id => { for (const [t] of tabs) { panes[t].hidden = t !== id; bar.querySelector(`[data-t="${t}"]`).classList.toggle('on', t === id); } };
     for (const [id, lab] of tabs) { bar.append(h('button', { 'data-t': id, role: 'tab', text: tl(lab), onclick: () => show(id) })); panes[id] = h('div', { class: 'pane' }); }
@@ -1002,8 +1008,13 @@ function openSettings(tab) {
       h('p', { class: 'note', text: tl('Smart army: focus fire on weak enemies, archers kite, badly hurt units retreat to heal, heroes cast spells on their own. Your own orders always come first: a unit you just commanded is left alone, and a target you pick stays its target.') }),
       h('div', { class: 'row' }, h('label', { for: 'set-nick', style: 'min-width:150px', text: tl('Name for others') }), nick),
       h('p', { class: 'note', text: tl('Leave the name empty to show your account name to other players.') }));
-    panes.display.append(tog('alerts', 'Game alerts'),
-      h('p', { class: 'note', text: tl('Banners, alarm sounds, the red screen flash and spoken alerts. When off, the alert key still jumps to where the last alert happened.') }),
+    panes.display.append(h('h3', { text: tl('Alerts') }), tog('banners', 'Alert banners'),
+      h('p', { class: 'note', text: tl('Banners at the top of the screen, their chime and the red screen flash.') }),
+      sel('voice', 'Voice announcements', [['all', 'Every event'], ['important', 'Only important events'], ['off', 'Off']]), slider('voiceVol', 'Voice volume'),
+      h('button', { text: tl('Test voice'), onclick: () => { const v = settings.voice, vv = settings.voiceVol; settings.voice = 'all'; settings.voiceVol = $('#set-voiceVol').value / 100; alerts.say(tl('Your base is under attack!'), 3); settings.voice = v; settings.voiceVol = vv; } }),
+      h('p', { class: 'note', text: tl('Voices come from your device. If you hear nothing, your browser or system may not have a voice for this language.') }),
+      h('p', { class: 'note', text: tl('With both off, the alert key still jumps to where the last alert happened.') }),
+      h('h3', { text: tl('Display') }),
       tog('fof', 'Friend-or-foe colours: you blue, allies teal, enemies red'),
       sel('jobs', 'Job markers on my units', [['all', 'All units'], ['some', 'Only idle and fighting units'], ['off', 'Off']]),
       h('div', { class: 'legend' }, ...[[JOB.fight, 'Fighting'], [JOB.gold, 'Mining gold'], [JOB.lumber, 'Chopping lumber'], [JOB.build, 'Constructing'], [JOB.move, 'Moving'], [JOB.idle, 'Idle']].map(([j, t]) => h('span', {}, h('i', { style: `background:${JOB_COL[j]}` }), tl(t)))),
@@ -1011,9 +1022,7 @@ function openSettings(tab) {
       tog('webgl', 'Compatibility mode (use WebGL)'),
       h('p', { class: 'note', text: `${tl('Turn this on if the picture flickers, breaks up or the game crashes. It takes effect after the page reloads.')} ${gpuText()}` }));
     panes.sound.append(slider('music', 'Music', v => audio.set({ vol: { music: v } })), slider('sfx', 'Sound effects', v => { audio.set({ vol: { sfx: v } }); audio.play('select'); }), tog('muted', 'Mute all sound'),
-      sel('voice', 'Voice announcements', [['all', 'Every event'], ['important', 'Only important events'], ['off', 'Off']]), slider('voiceVol', 'Voice volume'),
-      h('button', { text: tl('Test voice'), onclick: () => { const v = settings.voice, vv = settings.voiceVol; settings.voice = 'all'; settings.voiceVol = $('#set-voiceVol').value / 100; alerts.say(tl('Your base is under attack!'), 3); settings.voice = v; settings.voiceVol = vv; } }),
-      h('p', { class: 'note', text: tl('Voices come from your device. If you hear nothing, your browser or system may not have a voice for this language.') }));
+      h('p', { class: 'note', text: tl('Voice announcements are under Display and alerts.') }));
     // Keyboard: click a key to change it; a key already used in the same place is swapped.
     const kb = { ...settings.keys }, cur = id => (kb[id] ?? ACT[id].def) || '';
     const list = h('div', { class: 'keys' }), note = h('p', { class: 'note keynote', text: tl('Click a key, then press the new key. Esc cancels. Ctrl + a group key saves a control group.') });
@@ -1051,7 +1060,7 @@ function openSettings(tab) {
       h('button', { class: 'primary', text: tl('Save'), onclick: () => {
         stop();
         settings.shadows = $('#set-shadows').checked; settings.bloom = $('#set-bloom').checked; settings.edge = $('#set-edge').checked; settings.fightMove = $('#set-fightMove').checked; settings.autoWork = $('#set-autoWork').checked; settings.autoArmy = $('#set-autoArmy').checked; settings.autoHelp = $('#set-autoHelp').checked; if (G) G.sendAuto();
-        settings.alerts = $('#set-alerts').checked; settings.fof = $('#set-fof').checked; settings.jobs = $('#set-jobs').value; settings.voice = $('#set-voice').value; settings.voiceVol = $('#set-voiceVol').value / 100;
+        settings.banners = $('#set-banners').checked; settings.fof = $('#set-fof').checked; settings.jobs = $('#set-jobs').value; settings.voice = $('#set-voice').value; settings.voiceVol = $('#set-voiceVol').value / 100;
         if ($('#set-lang').value !== settings.lang) changeLang($('#set-lang').value);
         settings.music = $('#set-music').value / 100; settings.sfx = $('#set-sfx').value / 100; settings.muted = $('#set-muted').checked; applySound();
         settings.scale = +$('#set-scale').value; settings.ui = $('#set-ui').value; settings.nick = nick.value.replace(/[\u0000-\u001f]/g, '').slice(0, 20);
@@ -1088,7 +1097,7 @@ function openHelp() {
 function openSolo() {
   modal(b => {
     const maps = mapChoices();
-    const ms = h('select', { id: 'soloMap' }); maps.forEach((m, i) => ms.append(h('option', { value: i, text: mapName(m.name) })));
+    const ms = h('select', { id: 'soloMap' }); maps.forEach((m, i) => ms.append(h('option', { value: i, text: mapLabel(m) })));
     const mode = h('select', { id: 'soloMode' });
     const fill = () => {
       const m = decodeMap(maps[ms.value].code), n = m ? m.starts.length : 2; mode.replaceChildren();
@@ -1437,7 +1446,7 @@ function renderLobby() {
     box.append(row);
   });
   const ms = $('#lMap'); ms.replaceChildren(); ms.disabled = !host;
-  if (host) { lobbyMaps.forEach((m, i) => ms.append(h('option', { value: i, text: mapName(m.name) }))); ms.value = Math.max(0, lobbyMaps.findIndex(m => m.name === server.mapName)); drawPreview($('#lPrev'), decodeMap(server.mapCode)); }
+  if (host) { lobbyMaps.forEach((m, i) => ms.append(h('option', { value: i, text: mapLabel(m) }))); ms.value = Math.max(0, lobbyMaps.findIndex(m => m.name === server.mapName)); drawPreview($('#lPrev'), decodeMap(server.mapCode)); }
   else ms.append(h('option', { text: L.map ? mapName(L.map) : '—' }));
   $('#lMapNote').textContent = tl('{n} start locations', { n: L.max || '?' });
   const fog = $('#lFog'); fog.checked = host ? server.fog : !!L.fog; fog.disabled = !host;
@@ -1642,7 +1651,7 @@ $('#eOpen').onclick = () => modal(b => {
   const add = (name, code, del) => list.append(h('div', { class: 'row' }, h('span', { text: name }), h('div', { class: 'row' },
     h('button', { text: tl('Open'), onclick: () => { const m = decodeMap(code); if (m) { closeModal(); new Editor(m); } } }),
     del ? h('button', { text: tl('Delete'), onclick: () => { const all = savedMaps(); delete all[name]; store.set('maps', all); closeModal(); $('#eOpen').click(); } }) : null)));
-  add(tl('Ashvale Crossing (built in)'), encodeMap(defaultMap()), false);
+  for (const m of BUILTIN) add(`${mapLabel(m)} (${tl('built in')})`, m.code, false);
   for (const [n, c] of Object.entries(savedMaps())) add(n, c, true);
   b.append(list, h('button', { text: tl('Close'), onclick: closeModal }));
 });
@@ -1658,7 +1667,8 @@ $('#eImport').onclick = () => modal(b => {
 $('#ePublish').onclick = () => {
   ED.save(true); const iss = validateMap(ED.map); if (iss.length) return toast(tl(iss[0]));
   modal(b => b.append(h('h2', { text: tl('Publish to the map library') }), h('p', { text: tl('“{name}” will be visible to everyone who signs in on this site, with your name as the author.', { name: ED.map.name }) }),
-    h('div', { class: 'row' }, h('button', { class: 'primary', text: tl('Publish'), onclick: async () => { try { await WEB.maps.publish(ED.map, encodeMap(ED.map)); toast(tl('Published')); closeModal(); } catch { toast(tl('Publishing failed')); } } }), h('button', { text: tl('Cancel'), onclick: closeModal }))));
+    h('p', { class: 'note', text: tl('If you already published a map with this name, it is replaced by this one.') }),
+    h('div', { class: 'row' }, h('button', { class: 'primary', text: tl('Publish'), onclick: async () => { try { const r = await WEB.maps.publish(ED.map, encodeMap(ED.map)); toast(tl(r && r.replaced ? 'Published: your older map with this name was replaced' : 'Published')); closeModal(); } catch { toast(tl('Publishing failed')); } } }), h('button', { text: tl('Cancel'), onclick: closeModal }))));
 };
 $('#eLib').onclick = () => openLibrary((m, code) => { const dm = decodeMap(code); if (dm) new Editor(dm); });
 $('#eTest').onclick = () => { ED.save(true); const iss = validateMap(ED.map); if (iss.length) return toast(tl(iss[0])); const m = cloneMap(ED.map); startLocal(m, m.starts.length >= 4 ? 'coop' : 'duel', settings.pick, settings.fog); };

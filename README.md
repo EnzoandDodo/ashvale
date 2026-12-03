@@ -82,7 +82,7 @@ Room rules enforced by the server: at most 12 people per room, messages up to 64
 
 Edit the files in `public/` and publish them again. The game code is shared with the claude.ai version, which uses `window.claude` when it's present and runs offline-only when it isn't.
 
-Raise `VERSION` in `public/js/version.js` with every change you publish (for example `1.1.0` → `1.2.0`). The title screen shows it, an open page tells the player when the site has a newer one, and online rooms only seat players on the same version, telling the others to refresh.
+Raise the last number of `VERSION` in `public/js/version.js` with every merge you publish (for example `1.2.0` → `1.2.1`). The title screen shows it, an open page tells the player when the site has a newer one, and online rooms only seat players on the same version, telling the others to refresh.
 
 Background music (`public/music/`): by Kevin MacLeod (incompetech.com). “Galactic Rap”, “Sergio's Magic Dustbin” and “Vibing Over Venus” are licensed under Creative Commons: By Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/); “The Britons” is from freepd.com (public domain). All four were converted to 64 kbps MP3, and “Vibing Over Venus” was shortened to 6 minutes. The same credit is shown in the game under How to play.
 

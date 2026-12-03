@@ -31,6 +31,19 @@ export async function handleMaps(req, env, url) {
     const map = code && decodeMap(code);
     if (!map || validateMap(map).length) return fail(400, 'invalid map');
     const now = Date.now();
+    // Publishing again under a name you already used (letter case ignored) replaces your old map:
+    // the newest one keeps its id and play count and gets the new code; any older copies of that name go.
+    const { results: same } = await env.DB.prepare('SELECT id FROM maps WHERE author = ? AND lower(name) = lower(?) ORDER BY created_at DESC')
+      .bind(user.id, map.name).all();
+    if (same.length) {
+      const [keep, ...old] = same.map(r => r.id);
+      await env.DB.batch([
+        env.DB.prepare('UPDATE maps SET name = ?, code = ?, size = ?, starts = ?, camps = ?, created_at = ? WHERE id = ? AND author = ?')
+          .bind(map.name, encodeMap(map), map.w, map.starts.length, map.camps.length, now, keep, user.id),
+        ...old.flatMap(id => [env.DB.prepare('DELETE FROM maps WHERE id = ? AND author = ?').bind(id, user.id), env.DB.prepare('DELETE FROM map_plays WHERE map_id = ?').bind(id)]),
+      ]);
+      return json({ id: keep, replaced: true });
+    }
     const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM maps WHERE author = ? AND created_at > ?').bind(user.id, now - 86400000).first();
     if (recent.n >= PUBLISH_PER_DAY) return fail(429, 'too many maps today');
     const id = newId();

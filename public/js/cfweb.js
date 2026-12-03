@@ -37,7 +37,7 @@ export async function connect() {
     onAuth(cb) { listeners.add(cb); refresh(); return () => listeners.delete(cb); },
     onIssue() { return () => {}; },
     maps: h.maps ? {
-      async publish(map, code) { return (await send('maps', 'POST', { code })).id; },
+      async publish(map, code) { return send('maps', 'POST', { code }); }, // { id, replaced }
       async list(sort) { return (await getJson('maps?sort=' + (sort === 'plays' ? 'plays' : 'new'))).maps; },
       played: id => send('maps/' + encodeURIComponent(id) + '/play', 'POST').catch(() => {}),
       remove: id => send('maps/' + encodeURIComponent(id), 'DELETE'),
