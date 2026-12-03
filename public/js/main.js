@@ -5,7 +5,7 @@ import { tl, setLang, getLang, detectLang, LANG_NAMES } from './i18n.js';
 import { Sim } from './sim.js';
 import { VERSION } from './version.js';
 import { HostServer, ClientConn, claudeUse, newCode, cleanCode, ROOM_PREFIX, validPick, validDiff, validGold, validLumber } from './net.js';
-import { KINDS, KI, TEAM_COLORS, SLOT_NAMES, TILES, HERO_XP, heroMaxHp, heroMaxMana, defaultMap, encodeMap, decodeMap, cloneMap, blankMap, footprint, validateMap, FACTIONS, ABIL, HEROES, heroFac, randomHero, CAMPS, CREEP, NEUTRAL, upgradable, heroDmg, healAmt, DIFFS, START_GOLD, START_LUMBER, JOB, BUFF, canRank, maxHpOf, applyRules, cleanRules, kindFields, abilFields, kField, baseKind, baseAbil, mineGold, MINE_GOLD } from './data.js';
+import { KINDS, KI, TEAM_COLORS, SLOT_NAMES, TILES, HERO_XP, heroMaxHp, heroMaxMana, defaultMap, encodeMap, decodeMap, cloneMap, blankMap, footprint, validateMap, BUILTIN_MAPS, FACTIONS, ABIL, HEROES, heroFac, randomHero, CAMPS, CREEP, NEUTRAL, upgradable, heroDmg, healAmt, DIFFS, START_GOLD, START_LUMBER, JOB, BUFF, canRank, maxHpOf, applyRules, cleanRules, kindFields, abilFields, kField, baseKind, baseAbil, mineGold, MINE_GOLD } from './data.js';
 
 {
 const $ = s => document.querySelector(s);
@@ -167,7 +167,11 @@ const keyName = combo => {
   return [...parts, base].join('+');
 };
 const clashes = (a, b) => a.ctx.includes('g') || b.ctx.includes('g') || a.ctx.some(c => b.ctx.includes(c));
-const mapName = n => n === 'Ashvale Crossing' ? tl(n) : n;
+// Built-in maps are generated once: [{ name, code }]
+const BUILTIN = BUILTIN_MAPS.map(f => { const m = f(); return { name: m.name, code: encodeMap(m) }; }), BUILTIN_NAMES = BUILTIN.map(m => m.name);
+const mapName = n => BUILTIN_NAMES.includes(n) ? tl(n) : n;
+// "Ember Glade · 32×32 · 2 players", for map pickers
+const mapLabel = m => { const d = decodeMap(m.code); return d ? `${mapName(m.name)} · ${d.w}×${d.h} · ${tl('{n} players', { n: d.starts.length })}` : mapName(m.name); };
 const kn = k => k ? tl(k.name) : '', kd = k => k && k.desc ? tl(k.desc) : '', sn = i => tl(SLOT_NAMES[i] || '');
 const pickLabel = v => v === 'random' ? tl('Random hero') : `${tl(FACTIONS[heroFac(v)].name)} · ${tl(KI[v].name)}`;
 const pickSelect = (id, val) => { const s = h('select', { id }); for (const v of ['random', ...HEROES]) s.append(h('option', { value: v, text: pickLabel(v) })); s.value = val; return s; };
@@ -235,7 +239,7 @@ function slotLabel(s, i, mine) {
 }
 const savedMaps = () => store.get('maps', {});
 function mapChoices() {
-  const out = [{ name: tl('Ashvale Crossing'), code: encodeMap(defaultMap()), builtin: true }];
+  const out = BUILTIN.map(m => ({ ...m, builtin: true }));
   for (const [name, code] of Object.entries(savedMaps())) if (decodeMap(code)) out.push({ name, code });
   return out;
 }
@@ -1088,7 +1092,7 @@ function openHelp() {
 function openSolo() {
   modal(b => {
     const maps = mapChoices();
-    const ms = h('select', { id: 'soloMap' }); maps.forEach((m, i) => ms.append(h('option', { value: i, text: mapName(m.name) })));
+    const ms = h('select', { id: 'soloMap' }); maps.forEach((m, i) => ms.append(h('option', { value: i, text: mapLabel(m) })));
     const mode = h('select', { id: 'soloMode' });
     const fill = () => {
       const m = decodeMap(maps[ms.value].code), n = m ? m.starts.length : 2; mode.replaceChildren();
@@ -1437,7 +1441,7 @@ function renderLobby() {
     box.append(row);
   });
   const ms = $('#lMap'); ms.replaceChildren(); ms.disabled = !host;
-  if (host) { lobbyMaps.forEach((m, i) => ms.append(h('option', { value: i, text: mapName(m.name) }))); ms.value = Math.max(0, lobbyMaps.findIndex(m => m.name === server.mapName)); drawPreview($('#lPrev'), decodeMap(server.mapCode)); }
+  if (host) { lobbyMaps.forEach((m, i) => ms.append(h('option', { value: i, text: mapLabel(m) }))); ms.value = Math.max(0, lobbyMaps.findIndex(m => m.name === server.mapName)); drawPreview($('#lPrev'), decodeMap(server.mapCode)); }
   else ms.append(h('option', { text: L.map ? mapName(L.map) : '—' }));
   $('#lMapNote').textContent = tl('{n} start locations', { n: L.max || '?' });
   const fog = $('#lFog'); fog.checked = host ? server.fog : !!L.fog; fog.disabled = !host;
@@ -1642,7 +1646,7 @@ $('#eOpen').onclick = () => modal(b => {
   const add = (name, code, del) => list.append(h('div', { class: 'row' }, h('span', { text: name }), h('div', { class: 'row' },
     h('button', { text: tl('Open'), onclick: () => { const m = decodeMap(code); if (m) { closeModal(); new Editor(m); } } }),
     del ? h('button', { text: tl('Delete'), onclick: () => { const all = savedMaps(); delete all[name]; store.set('maps', all); closeModal(); $('#eOpen').click(); } }) : null)));
-  add(tl('Ashvale Crossing (built in)'), encodeMap(defaultMap()), false);
+  for (const m of BUILTIN) add(`${mapLabel(m)} (${tl('built in')})`, m.code, false);
   for (const [n, c] of Object.entries(savedMaps())) add(n, c, true);
   b.append(list, h('button', { text: tl('Close'), onclick: closeModal }));
 });

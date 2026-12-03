@@ -160,7 +160,7 @@ const ZH = {
   'Place start {n} first': '請先放置出生點 {n}', 'Start locations need open ground away from mines and other starts': '出生點需要放在空地上，並遠離金礦與其他出生點',
   'Draft kept': '已保留草稿', 'New map': '新地圖', 'Untitled': '未命名',
   'Saved “{name}”. Pick it in the lobby or vs computer.': '已儲存「{name}」，可在大廳或電腦對戰中選用。', 'This browser blocked saving. Use Export to keep a copy.': '此瀏覽器封鎖了儲存，請使用「匯出」保留副本。',
-  'Open map': '開啟地圖', 'Ashvale Crossing (built in)': '灰谷十字路口（內建）', 'Export map': '匯出地圖', 'Map code': '地圖代碼', 'Copy': '複製',
+  'Open map': '開啟地圖', 'Ashvale Crossing (built in)': '灰谷十字路口（內建）', 'Four Corners': '四角原野', 'Ember Glade': '餘燼林地', 'built in': '內建', '{n} players': '{n} 人', 'Export map': '匯出地圖', 'Map code': '地圖代碼', 'Copy': '複製',
   'Send this code to a friend; they can paste it into Import.': '把這段代碼傳給朋友，他們可以貼到「匯入」中。', 'Import map': '匯入地圖', 'Load': '載入',
   'Paste a map code (starts with A1|)': '貼上地圖代碼（以 A1| 或 A2| 開頭）', "That map code isn't valid": '這段地圖代碼無效',
   'Publish to the map library': '發布到地圖庫', '“{name}” will be visible to everyone who signs in on this site, with your name as the author.': '所有在本網站登入的人都能看到「{name}」，作者會顯示你的名稱。',

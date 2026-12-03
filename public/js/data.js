@@ -261,7 +261,7 @@ export function validateMap(m) {
   return issues;
 }
 
-// ---------- Default map: "Ashvale Crossing" (64x64, 4 players) ----------
+// ---------- Built-in maps ----------
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function noise(w, h, cell, r) {
   const gw = Math.ceil(w / cell) + 2, g = Array.from({ length: gw * gw }, r);
@@ -271,14 +271,12 @@ function noise(w, h, cell, r) {
     return (a + (b - a) * s(tx)) + ((c + (d - c) * s(tx)) - (a + (b - a) * s(tx))) * s(ty);
   };
 }
-export function defaultMap() {
-  const m = blankMap(64, 'Ashvale Crossing'), { w, h, tiles } = m, r = rng(11);
+// Built-in maps share one generator: roads between the given points, ponds, mines, camps and starts,
+// then forest and rock from seeded noise, kept clear around bases, mines, roads and camps.
+function buildMap({ size, name, seed, starts, mines, camps, ponds, roads, clear = 8.5 }) {
+  const m = blankMap(size, name), { w, h, tiles } = m, r = rng(seed);
   const n1 = noise(w, h, 7, r), n2 = noise(w, h, 5, r), n3 = noise(w, h, 9, r);
-  m.starts = [[11, 11], [52, 11], [11, 52], [52, 52]];
-  m.mines = [[19, 5], [44, 5], [19, 58], [44, 58], [32, 32], [5, 32], [58, 32], [32, 9], [32, 54]];
-  m.camps = [[9, 32, 2], [54, 32, 2], [32, 13, 2], [32, 50, 2], [32, 36, 3], [19, 19, 1], [44, 19, 1], [19, 44, 1], [44, 44, 1]];
-  const ponds = [[32, 21], [32, 43], [21, 32], [43, 32]];
-  const roads = [[11, 11, 32, 32], [52, 11, 32, 32], [11, 52, 32, 32], [52, 52, 32, 32], [11, 11, 52, 11], [11, 52, 52, 52], [11, 11, 11, 52], [52, 11, 52, 52]];
+  m.starts = starts; m.mines = mines; m.camps = camps;
   const segDist = (x, y, [ax, ay, bx, by]) => {
     const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
     return Math.hypot(x - ax - t * dx, y - ay - t * dy);
@@ -292,10 +290,40 @@ export function defaultMap() {
     if (n2(x, y) > 0.62) tiles[i] = 1;
     if (rd < 1.3) tiles[i] = 2;
     if (pond < 2.8) { tiles[i] = 3; continue; }
-    const clear = nearStart < 8.5 || nearMine < 3 || rd < 2.6 || pond < 4 || nearCamp < 2.6;
-    if (!clear && n3(x, y) > 0.74) { tiles[i] = 4; continue; }
-    if (!clear && (n1(x, y) > 0.5 || r() < 0.04)) m.trees.add(i);
-    if (nearStart > 4 && nearStart < 9 && rd > 2.6 && nearMine >= 3 && (x < 6 || y < 6 || x > w - 7 || y > h - 7)) m.trees.add(i);
+    const ok = nearStart < clear || nearMine < 3 || rd < 2.6 || pond < 4 || nearCamp < 2.6;
+    if (!ok && n3(x, y) > 0.74) { tiles[i] = 4; continue; }
+    if (!ok && (n1(x, y) > 0.5 || r() < 0.04)) m.trees.add(i);
+    if (nearStart > 4 && nearStart < clear + 0.5 && rd > 2.6 && nearMine >= 3 && (x < 6 || y < 6 || x > w - 7 || y > h - 7)) m.trees.add(i);
   }
   return m;
 }
+
+// ---------- Default map: "Ashvale Crossing" (64x64, 4 players) ----------
+export function defaultMap() {
+  return buildMap({ size: 64, name: 'Ashvale Crossing', seed: 11,
+    starts: [[11, 11], [52, 11], [11, 52], [52, 52]],
+    mines: [[19, 5], [44, 5], [19, 58], [44, 58], [32, 32], [5, 32], [58, 32], [32, 9], [32, 54]],
+    camps: [[9, 32, 2], [54, 32, 2], [32, 13, 2], [32, 50, 2], [32, 36, 3], [19, 19, 1], [44, 19, 1], [19, 44, 1], [44, 44, 1]],
+    ponds: [[32, 21], [32, 43], [21, 32], [43, 32]],
+    roads: [[11, 11, 32, 32], [52, 11, 32, 32], [11, 52, 32, 32], [52, 52, 32, 32], [11, 11, 52, 11], [11, 52, 52, 52], [11, 11, 11, 52], [52, 11, 52, 52]] });
+}
+// "Ember Glade" (32x32, 2 players): a quick duel across one glade, a contested mine in the middle.
+export function emberGlade() {
+  return buildMap({ size: 32, name: 'Ember Glade', seed: 23, clear: 6.5,
+    starts: [[7, 7], [24, 24]],
+    mines: [[13, 3], [18, 28], [4, 23], [27, 8], [16, 16]],
+    camps: [[22, 10, 1], [9, 21, 1], [12, 19, 2], [19, 12, 2]],
+    ponds: [[22, 4], [9, 27]],
+    roads: [[7, 7, 24, 24], [7, 7, 4, 23], [24, 24, 27, 8], [7, 7, 27, 8], [24, 24, 4, 23]] });
+}
+// "Four Corners" (48x48, 4 players): a base in each corner, ponds between neighbours, a guarded mine at the centre.
+export function fourCorners() {
+  return buildMap({ size: 48, name: 'Four Corners', seed: 37, clear: 7.5,
+    starts: [[9, 9], [38, 9], [9, 38], [38, 38]],
+    mines: [[16, 3], [31, 3], [16, 44], [31, 44], [3, 23], [44, 23], [23, 23]],
+    camps: [[23, 15, 1], [23, 32, 1], [12, 23, 2], [35, 23, 2], [23, 28, 3]],
+    ponds: [[23, 9], [23, 38]],
+    roads: [[9, 9, 23, 23], [38, 9, 23, 23], [9, 38, 23, 23], [38, 38, 23, 23], [9, 9, 38, 9], [9, 38, 38, 38], [9, 9, 9, 38], [38, 9, 38, 38]] });
+}
+// Every built-in map; the first is the default choice in menus.
+export const BUILTIN_MAPS = [defaultMap, fourCorners, emberGlade];
