@@ -1,4 +1,4 @@
-// Cloudflare Workers config: serves the static game in public/ and online rooms (worker/index.js).
+// Cloudflare Workers config: the static game in public/, online rooms and Google sign-in (worker/).
 // Deploy with `npx wrangler deploy`, or connect this repository in the Cloudflare dashboard.
 {
   "name": "ashvale",
@@ -10,6 +10,11 @@
     // Requests under /api/ go to the Worker; everything else is served straight from public/.
     "run_worker_first": ["/api/*"]
   },
+  // Users and sessions. No database_id: `wrangler deploy` creates the database on first deploy.
+  // Tables are created by the Worker on first use (worker/auth.js).
+  "d1_databases": [{ "binding": "DB", "database_name": "ashvale" }],
+  // Sign-in also needs two secrets, set in the Cloudflare dashboard (never in this file):
+  // GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. Without them the site works, with guests only.
   "durable_objects": {
     "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
   },

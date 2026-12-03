@@ -16,16 +16,6 @@ function guestId() {
   } catch { return null; }
 }
 
-// True when this site is served by the Ashvale Worker (rooms available), false on plain static hosting.
-export async function available() {
-  try {
-    const r = await fetch(apiUrl('health'), { cache: 'no-store' });
-    if (!r.ok) return false;
-    const j = await r.json();
-    return !!(j && j.rooms);
-  } catch { return false; }
-}
-
 export const room = {
   async join(name) {
     const r = new WsRoom(name);

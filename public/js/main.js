@@ -1049,7 +1049,7 @@ function openSolo() {
       h('div', { class: 'row' }, h('label', { style: 'min-width:70px', text: tl('Difficulty') }), dRow), dNote,
       h('div', { class: 'row' }, h('label', { for: 'soloGold', style: 'min-width:70px', text: tl('Your start') }), sg, sl),
       h('label', { class: 'row', for: 'soloFog', style: 'color:var(--ink);font-size:16px' }, fog, tl('Fog of war')),
-      WEB && WEB.configured && me.id ? h('button', { text: tl('Pick from the map library'), onclick: () => openLibrary((m, code) => { remember(); const dm = decodeMap(code); if (dm) { dm.libId = m.id; startLocal(dm, dm.starts.length >= 4 ? 'coop' : 'duel', pk.value, fog.checked, opts()); } }) }) : '',
+      WEB && WEB.maps && me.id ? h('button', { text: tl('Pick from the map library'), onclick: () => openLibrary((m, code) => { remember(); const dm = decodeMap(code); if (dm) { dm.libId = m.id; startLocal(dm, dm.starts.length >= 4 ? 'coop' : 'duel', pk.value, fog.checked, opts()); } }) }) : '',
       h('button', { class: 'primary', text: tl('Start'), onclick: () => {
         remember();
         const m = decodeMap(maps[ms.value].code); if (m) startLocal(m, mode.value, pk.value, fog.checked, opts());
@@ -1093,16 +1093,16 @@ function renderWho() {
   if (me.avatar && /^(https:|data:|\/)/.test(me.avatar)) { img.src = me.avatar; img.style.display = ''; } else img.style.display = 'none';
   const web = PLATFORM === 'web', cfg = web && WEB && WEB.configured;
   $('#whoName').textContent = settings.nick.trim() || me.name || tl(me.id ? 'Signed in' : web ? 'Not signed in' : 'Guest');
-  $('#whoLine').textContent = tl(web ? (!cfg ? (roomNS ? 'Playing as a guest' : 'Online play is not set up on this site yet') : me.id ? 'Signed in with Google' : 'Sign in with Google to play online')
+  $('#whoLine').textContent = tl(web ? (cfg && me.id ? 'Signed in with Google' : roomNS ? 'Playing as a guest' : 'Online play is not set up on this site yet')
     : me.id ? 'Signed in with your Claude account' : userNS ? 'Not signed in' : 'Offline · open on claude.ai to sign in');
-  $('#bSignIn').hidden = !(cfg && !me.id); $('#bSignOut').hidden = !(cfg && me.id); $('#bLadder').hidden = !(cfg && me.id);
-  $('#ePublish').hidden = $('#eLib').hidden = !(cfg && me.id);
+  $('#bSignIn').hidden = !(cfg && !me.id); $('#bSignOut').hidden = !(cfg && me.id); $('#bLadder').hidden = !(cfg && me.id && WEB.ladder);
+  $('#ePublish').hidden = $('#eLib').hidden = !(cfg && me.id && WEB.maps);
 }
 function renderNet() {
   const ok = !!roomNS;
   $('#bHost').disabled = !ok; $('#bJoin').disabled = !ok; $('#joinCode').disabled = !ok;
   $('#netNote').textContent = tl(PLATFORM === 'web'
-    ? (ok ? (WEB && WEB.configured ? 'Host a game and send friends the room code. They sign in on this site and join.' : 'Host a game and send friends the room code. They open this site and join.') : WEB && WEB.configured ? 'Sign in to host or join online games. Playing the computer and the editor work without signing in.' : 'Online play is not available on the website version yet.')
+    ? (ok ? 'Host a game and send friends the room code. They open this site and join.' : 'Online play is not available on the website version yet.')
     : ok ? 'Share this page with friends (Contributor access), host a game, then send them the room code.' : 'Online play needs this page open on claude.ai while signed in. You can still play against the computer.');
 }
 $('#bSignIn').onclick = () => WEB && WEB.signIn().catch(e => toast(tl('Sign-in failed') + (e && e.code ? ` (${e.code})` : '')));
@@ -1521,17 +1521,20 @@ async function boot() {
     PLATFORM = 'web';
     WEB = { configured: false };
     renderWho(); renderNet();
-    // On Cloudflare (worker/index.js) the site also serves online rooms; on plain static hosting it doesn't.
-    import('./cfroom.js').then(async m => { if (await m.available()) { roomNS = m.room; renderWho(); renderNet(); } }).catch(e => console.warn('online rooms unavailable', e));
-    if (WEB.configured) {
+    if (/[?&]signin=failed/.test(location.search)) toast(tl('Sign-in failed'));
+    // On Cloudflare (worker/) the site also serves online rooms and, if set up, Google sign-in.
+    // On plain static hosting (GitHub Pages) neither exists and the game stays offline.
+    import('./cfweb.js').then(m => m.connect()).then(c => {
+      if (!c) return;
+      roomNS = c.room; WEB = c.web; renderWho(); renderNet();
+      if (!WEB.configured) return;
       userNS = WEB.user;
-      WEB.onIssue(() => toast(tl('Could not connect directly to a player. Their network may need a TURN server (see README).')));
       WEB.onAuth(async u => {
-        if (u) { const v = await WEB.user.me(); me.id = v.id; me.name = v.name; me.avatar = v.avatarUrl; roomNS = WEB.room; WEB.ladder.ensure().catch(() => {}); }
-        else { me.id = null; me.name = ''; me.avatar = ''; roomNS = null; }
+        if (u) { const v = await WEB.user.me(); me.id = v.id; me.name = v.name; me.avatar = v.avatarUrl; }
+        else { me.id = null; me.name = ''; me.avatar = ''; }
         renderWho(); renderNet();
       });
-    }
+    }).catch(e => console.warn('website platform unavailable', e));
   }
   window.__ashvale = { view, get G() { return G; }, get server() { return server; }, get conn() { return conn; } };
 }
