@@ -180,7 +180,7 @@ body.tablet .cmd svg{width:30px;height:30px}
   #modeX{white-space:nowrap;flex:none}
   #mode{bottom:202px;width:max-content;max-width:calc(100% - 16px)}
   body #alerts{position:static;transform:none;display:block;width:auto}
-  body #alerts .alq{position:fixed;z-index:21;pointer-events:none;left:8px;width:calc(100% - 120px);align-items:flex-start}
+  body #alerts .alq{position:fixed;z-index:21;pointer-events:none;left:8px;width:calc(100% - 120px);max-width:none;align-items:flex-start}
   body #alerts .alq.danger{top:134px}body #alerts .alq.warn{top:34%}body #alerts .alq.good{top:50%}body #alerts .alq.info{bottom:200px}
 }
 /* Phones held sideways (short screens): keep the middle of the screen for the map.
@@ -205,7 +205,7 @@ body.tablet .cmd svg{width:30px;height:30px}
   #mini{width:96px;height:96px}
   #mode{bottom:120px;left:calc(50% - 50px);padding:3px 4px 3px 12px;font-size:13px;gap:8px;width:max-content;max-width:calc(100% - 130px)}
   #modeX{min-height:30px!important;padding:0 10px;white-space:nowrap;flex:none}
-  body #alerts{top:78px;left:6px;transform:none;width:calc(100% - 108px);gap:6px}
+  body #alerts{top:78px;left:6px;transform:none;width:calc(100% - 108px)}
   body #alerts .al{font-size:13px;padding:4px 8px 4px 6px;gap:6px}body #alerts .al svg{width:20px;height:20px}
   body #toast{bottom:124px}
   #chatLog{bottom:122px}#chatBox{bottom:124px}
@@ -281,9 +281,9 @@ button.danger{border-color:#b04a3a;color:#ffb3a3}
 @keyframes hot{50%{box-shadow:0 0 0 1px var(--c),0 0 4px var(--c)}}
 @media(max-width:900px){#jobs .job span{display:none}}
 /* alert banners */
-/* desktop and sideways phones: one row of four adjacent columns along the top, one per level */
-#alerts{position:fixed;top:114px;left:50%;transform:translateX(-50%);display:flex;gap:8px;width:min(1040px,calc(100% - 24px));z-index:21;pointer-events:none}
-#alerts .alq{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:center}
+/* desktop and sideways phones: one row of four columns side by side, centred along the top, one per level */
+#alerts{position:fixed;top:114px;left:50%;transform:translateX(-50%);display:flex;justify-content:center;align-items:flex-start;gap:0;width:min(1040px,calc(100% - 24px));z-index:21;pointer-events:none}
+#alerts .alq{flex:0 1 auto;min-width:0;max-width:25%;display:flex;flex-direction:column;gap:6px;align-items:stretch}
 /* backgrounds are 90% transparent: a heavy text shadow keeps the words readable over the map */
 #alerts .al{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 10px;border-radius:8px;font-weight:700;font-size:16px;background:rgba(18,20,22,.1);border:2px solid var(--ac);color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000,0 0 8px rgba(0,0,0,.8);animation:alin .25s ease-out;transition:opacity .45s,transform .45s}
 #alerts .al svg{width:24px;height:24px;flex:none;color:var(--ac);filter:drop-shadow(0 0 2px #000)}
