@@ -1621,23 +1621,31 @@ const KF_LABEL = { hp: 'Hit points', mana: 'Mana', armor: 'Armor', dmg: 'Attack 
 const AF_LABEL = { mana: 'Mana cost', cd: 'Cooldown (s)', dmg: 'Damage', heal: 'Healing', per: 'Extra per hero level', radius: 'Area radius', range: 'Cast range', dur: 'Duration (s)' };
 const facName = id => { const f = FACTIONS.find(f => [...f.build, f.worker, f.melee, f.ranged, ...f.heroes].includes(id)); return f ? tl(f.name) : ''; };
 const catOf = id => ABIL[id] ? 'abil' : (OD_CATS.find(([, , list]) => list().some(k => k.id === id)) || ['bld'])[0];
-// back: reopen the window this one was opened from (Done returns there instead of closing).
+// Two levels: a category tab with its list of objects, then one object's numbers.
+// Done on an object returns to the list; Close on the list returns to where the window was opened from.
+// start: open straight at that object; back: reopen the window that asked for it (Done then goes there).
 function openObjectData(start, back) {
   if (!ED) return;
   const r = ED.map.rules = cleanRules(ED.map.rules);
   let cat = start ? catOf(start) : 'bld', cur = start || null;
+  const leave = () => { if (back) return back(); closeModal(); edFold('pal'); }; // on phones the tool menu was the window before
+  const objName = (k) => { const fac = facName(k.id); return tl(k.name) + (fac ? ' · ' + fac : ''); };
   modal(b => {
     b.classList.add('wide');
-    const bar = h('div', { class: 'tabs', role: 'tablist' }), pick = h('select', { id: 'odObj', 'aria-label': tl('Object') }), form = h('div', { class: 'odf' });
-    const store_ = (abil, id) => (abil ? r.a : r.k);
-    const draw = () => {
-      for (const x of bar.children) x.classList.toggle('on', x.dataset.t === cat);
-      const list = OD_CATS.find(c => c[0] === cat)[2]();
-      if (!list.some(k => k.id === cur)) cur = list[0].id;
-      pick.replaceChildren(...list.map(k => { const mod = (k.abil ? r.a : r.k)[k.id]; const fac = facName(k.id); return h('option', { value: k.id, text: (mod ? '● ' : '') + tl(k.name) + (fac ? ' · ' + fac : '') }); }));
-      pick.value = cur;
-      const id = cur, abil = cat === 'abil', fields = abil ? abilFields(id) : kindFields(id), base = abil ? baseAbil(id) : baseKind(id), src = store_(abil);
-      form.replaceChildren();
+    const drawList = () => {
+      cur = null;
+      const bar = h('div', { class: 'tabs', role: 'tablist' }), list = h('div', { class: 'odlist' });
+      for (const [id, lab] of OD_CATS) bar.append(h('button', { 'data-t': id, role: 'tab', class: id === cat ? 'on' : '', text: tl(lab), onclick: () => { cat = id; drawList(); } }));
+      for (const k of OD_CATS.find(c => c[0] === cat)[2]()) {
+        const mod = (cat === 'abil' ? r.a : r.k)[k.id];
+        list.append(h('button', { class: 'odobj' + (mod ? ' mod' : ''), 'data-id': k.id, onclick: () => { cur = k.id; drawObj(); } }, h('span', { text: objName(k) }), h('span', { class: 'mut', text: mod ? tl('Changed') + ' ›' : '›' })));
+      }
+      b.replaceChildren(h('h2', { text: tl('Object data') }), h('p', { class: 'note', text: tl('Changes apply to this map only, in every game played on it. Descriptions in the game keep the default numbers.') }), bar, list,
+        h('div', { class: 'row', style: 'justify-content:flex-end' }, h('button', { class: 'primary', id: 'odClose', text: tl('Close'), onclick: leave })));
+    };
+    const drawObj = () => {
+      const id = cur, abil = cat === 'abil', fields = abil ? abilFields(id) : kindFields(id), base = abil ? baseAbil(id) : baseKind(id), src = abil ? r.a : r.k;
+      const k = abil ? { id, name: ABIL[id].name } : KI[id], form = h('div', { class: 'odf' });
       for (const [f, [min, max, step]] of Object.entries(fields)) {
         const def = abil ? base[f] : kField(base, f), val = src[id] && src[id][f] !== undefined ? src[id][f] : def;
         const lab = abil ? AF_LABEL[f] : f === 'food' ? (base.u ? 'Food used' : 'Food provided') : f === 'bt' && typeof base.research === 'string' ? 'Research time (s)' : KF_LABEL[f];
@@ -1649,7 +1657,6 @@ function openObjectData(start, back) {
           const c = cleanRules({ [abil ? 'a' : 'k']: { [id]: { ...(src[id] || {}), [f]: v } } }), o = (abil ? c.a : c.k)[id];
           if (o) src[id] = o; else delete src[id];
           const nv = o && o[f] !== undefined ? o[f] : def; inp.value = nv; reset.hidden = nv === def; row.classList.toggle('mod', nv !== def); ED.save(true);
-          const opt = [...pick.options].find(x => x.value === id); if (opt) opt.textContent = (src[id] ? '● ' : '') + opt.textContent.replace(/^● /, '');
         };
         inp.onchange = () => set(inp.value === '' ? def : +inp.value);
         reset.onclick = () => set(def);
@@ -1657,14 +1664,15 @@ function openObjectData(start, back) {
           h('span', { class: 'odrange', text: tl('Allowed {min} – {max}', { min, max }) }));
         form.append(row);
       }
+      // Opened straight at this object from another window: Done goes back there; otherwise back to the list.
+      const done = () => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); if (start && back && id === start) back(); else drawList(); };
+      b.replaceChildren(h('h2', {}, h('button', { class: 'ghost odback', text: '‹', title: tl('Back'), 'aria-label': tl('Back'), onclick: done }), ' ' + objName(k)),
+        h('p', { class: 'note', text: tl(OD_CATS.find(c => c[0] === cat)[1]) }), form,
+        h('div', { class: 'row', style: 'justify-content:space-between' },
+          h('button', { text: tl('Reset this object'), onclick: () => { delete src[id]; ED.save(true); drawObj(); } }),
+          h('button', { class: 'primary', id: 'odDone', text: tl('Done'), onclick: done })));
     };
-    for (const [id, lab] of OD_CATS) bar.append(h('button', { 'data-t': id, role: 'tab', text: tl(lab), onclick: () => { cat = id; cur = null; draw(); } }));
-    pick.onchange = () => { cur = pick.value; draw(); };
-    b.append(h('h2', { text: tl('Object data') }), h('p', { class: 'note', text: tl('Changes apply to this map only, in every game played on it. Descriptions in the game keep the default numbers.') }), bar, pick, form,
-      h('div', { class: 'row', style: 'justify-content:space-between' },
-        h('button', { text: tl('Reset this object'), onclick: () => { delete (cat === 'abil' ? r.a : r.k)[cur]; ED.save(true); draw(); } }),
-        h('button', { class: 'primary', text: tl('Done'), onclick: () => back ? back() : closeModal() })));
-    draw();
+    if (cur) drawObj(); else drawList();
   });
 }
 // Settings of one placed object (select it on the map, then Settings).
