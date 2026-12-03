@@ -100,6 +100,9 @@ label{color:var(--mut);font-size:14px}
 .pl{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--ink);background:rgba(0,0,0,.3);border-radius:12px;padding:2px 9px 2px 5px;max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pl i{width:10px;height:10px;border-radius:50%;flex:none}.pl.out{opacity:.45;text-decoration:line-through}
 #bottom{display:grid;grid-template-columns:196px minmax(0,1fr) 272px;gap:8px;padding:8px;margin:0 auto 8px;width:min(1100px,calc(100% - 16px));height:200px}
+/* Nothing selected: hide the unit info and command buttons, keep only the minimap in the corner. */
+#bottom.nosel{grid-template-columns:auto;width:auto;align-self:flex-start;margin:0 0 8px 8px}
+#bottom.nosel #info,#bottom.nosel #card{display:none}
 #mini{width:180px;height:180px;border:2px solid var(--edge);border-radius:4px;background:#111;touch-action:none;cursor:crosshair}
 .minibox{position:relative;display:flex;align-items:center;justify-content:center}
 #info{padding:6px 10px;overflow:hidden;display:flex;flex-direction:column;gap:6px}

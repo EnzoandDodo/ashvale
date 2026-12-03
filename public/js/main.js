@@ -523,6 +523,8 @@ function renderHud(g) {
     });
   }
   renderJobs(g); renderCard(g); renderInfo(g);
+  const nosel = !g.sel().length, bottom = $('#bottom');
+  if (bottom.classList.contains('nosel') !== nosel) { bottom.classList.toggle('nosel', nosel); if (nosel) hideTip(); }
 }
 // Counters under the top bar: army (and how many are fighting), gold miners, lumberjacks, builders, idle units. Click to select.
 const JOBCHIPS = [['army', 'army', 'Army'], ['fight', 'atk', 'Fighting'], ['gold', 'pick', 'Gold'], ['lumber', 'axe', 'Lumber'], ['build', 'hammer', 'Builders'], ['heal', 'heal', 'Healing'], ['idle', 'zz', 'Idle']];
