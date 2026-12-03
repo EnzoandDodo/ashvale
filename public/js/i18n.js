@@ -95,6 +95,8 @@ const ZH = {
   'Attack a unit, or attack-move to a spot and fight along the way.': '攻擊一個單位，或攻擊移動到某處並沿途作戰。',
   'Mine gold from a mine or chop lumber from trees.': '從金礦開採黃金，或砍伐樹木取得木材。', 'Open the build menu.': '開啟建造選單。', 'New units walk here.': '新單位會走到這裡。',
   'Train {name}': '訓練{name}', 'Research {name}': '研究{name}', 'Weapons fully upgraded': '武器已完全強化', 'Armor fully upgraded': '護甲已完全強化', 'Healing fully upgraded': '治療已完全強化',
+  "Instrument sounds: FluidR3 General MIDI soundfont by Frank Wen, as rendered by the midi-js-soundfonts project (github.com/gleitz/midi-js-soundfonts), licensed under Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0).": "樂器音色：FluidR3 General MIDI 音色庫（作者 Frank Wen），取自 midi-js-soundfonts 專案（github.com/gleitz/midi-js-soundfonts），採用 Creative Commons 姓名標示 3.0 授權（creativecommons.org/licenses/by/3.0）。",
+  "Music by Kevin MacLeod (incompetech.com): “Galactic Rap”, “Sergio's Magic Dustbin” and “Vibing Over Venus”, licensed under Creative Commons: By Attribution 4.0 (creativecommons.org/licenses/by/4.0); “The Britons” from freepd.com (public domain). Converted to 64 kbps; “Vibing Over Venus” shortened to 6 minutes.": "音樂作者 Kevin MacLeod（incompetech.com）：〈Galactic Rap〉、〈Sergio's Magic Dustbin〉、〈Vibing Over Venus〉採用 Creative Commons 姓名標示 4.0 授權（creativecommons.org/licenses/by/4.0）；〈The Britons〉來自 freepd.com（公眾領域）。已轉為 64 kbps，〈Vibing Over Venus〉剪為 6 分鐘。",
   'Version {v}': '版本 {v}', 'New version {v} available — tap to refresh': '有新版本 {v}，點這裡重新整理', 'Different game version': '遊戲版本不同', 'Refresh now': '立即重新整理', 'old version': '舊版本', 'A player': '一位玩家',
   'The host has a newer version of the game ({other}) than you ({mine}). Refresh the page to update, then join again.': '主持人的遊戲版本（{other}）比你的（{mine}）新。請重新整理網頁更新後，再加入一次。',
   'A player joined with a newer version of the game ({other}) than yours ({mine}). Refresh the page to update, then host the room again.': '有玩家用較新的遊戲版本（{other}）加入，你的是 {mine}。請重新整理網頁更新後，再重新開房。',
@@ -135,7 +137,7 @@ const ZH = {
   'Tap': '點一下', 'Select a unit, or command the selection': '選取單位，或對已選單位下指令', 'Drag / pinch': '拖曳／雙指縮放', 'Scroll / zoom': '捲動／縮放',
   'Long press': '長按', 'Select all of that type': '選取所有同類單位', 'BOX, then drag': '按「框選」後拖曳', 'Select a group': '框選一群單位',
   'ADD': '加選', 'Tap units to add them': '點單位加入選取', 'Tap to place the outline, tap it again to build': '點一下放置輪廓，再點一次開始建造',
-  'Mode': '模式', 'Start': '開始', '1 vs 1 computer': '1 對 1 電腦', '2 vs 2 · you and a computer ally': '2 對 2 · 你與電腦盟友', 'Free-for-all · {n} computers': '混戰 · {n} 個電腦',
+  'Mode': '模式', 'Start': '開始', '1 vs 1 computer': '1 對 1 電腦', '2 vs 2 · you and a computer ally': '2 對 2 · 你與電腦盟友', 'Free-for-all · {n} computers': '混戰 · {n} 個電腦', '1 vs 2 · two allied computers': '1 對 2 · 兩個電腦聯手', '1 vs 3 · three allied computers': '1 對 3 · 三個電腦聯手',
   'Pick from the map library': '從地圖庫選擇',
 
   // ---- ladder and library ----
