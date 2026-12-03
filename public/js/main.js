@@ -90,7 +90,10 @@ const store = {
   set(k, v) { try { localStorage.setItem('ashvale.' + k, JSON.stringify(v)); return true; } catch { return false; } },
 };
 const settings = Object.assign({ shadows: true, bloom: true, ui: 'auto', edge: true, scale: 1, nick: '', pick: 'random', fog: true, music: 0.5, sfx: 0.8, muted: false,
-  diff: 1, sg: 500, sl: 200, keys: {}, fof: true, jobs: 'all', voice: 'all', voiceVol: 1, fightMove: true, autoWork: true, autoArmy: true, autoHelp: true }, store.get('settings', {}));
+  diff: 1, sg: 500, sl: 200, keys: {}, fof: true, jobs: 'all', voice: 'all', voiceVol: 1, fightMove: true, autoWork: true, autoArmy: true, autoHelp: true, webgl: false }, store.get('settings', {}));
+// Which renderer the game asks for: WebGL 2 when compatibility mode is on (or ?gl=1 is in the address), else WebGPU with automatic fallback.
+const forceWebGL = () => !!settings.webgl || /[?&]gl=1/.test(location.search);
+const gpuText = () => tl(view.backend === 'WebGPU' ? 'Rendering with WebGPU' : forceWebGL() ? 'Compatibility mode: rendering with WebGL 2' : 'WebGPU unavailable here, using WebGL 2');
 if (!settings.keys || typeof settings.keys !== 'object') settings.keys = {};
 
 // ---------- keyboard shortcuts ----------
@@ -167,6 +170,7 @@ function applyStatic() {
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = tl(el.dataset.i18n);
   for (const el of document.querySelectorAll('[data-i18n-ph]')) el.placeholder = tl(el.dataset.i18nPh);
   for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', tl(el.dataset.i18nAria));
+  for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = tl(el.dataset.i18nTitle);
   document.title = tl('Ashvale RTS');
   const ls = document.querySelector('#langSel'); if (ls) ls.value = getLang();
 }
@@ -520,6 +524,8 @@ function renderHud(g) {
     });
   }
   renderJobs(g); renderCard(g); renderInfo(g);
+  const nosel = !g.sel().length, bottom = $('#bottom');
+  if (bottom.classList.contains('nosel') !== nosel) { bottom.classList.toggle('nosel', nosel); if (nosel) hideTip(); }
 }
 // Counters under the top bar: army (and how many are fighting), gold miners, lumberjacks, builders, idle units. Click to select.
 const JOBCHIPS = [['army', 'army', 'Army'], ['fight', 'atk', 'Fighting'], ['gold', 'pick', 'Gold'], ['lumber', 'axe', 'Lumber'], ['build', 'hammer', 'Builders'], ['heal', 'heal', 'Healing'], ['idle', 'zz', 'Idle']];
@@ -776,7 +782,7 @@ function touchDown(e) {
   clearTimeout(longTimer);
   if (touches.size === 1) {
     gesture = { type: 'tap', x: e.clientX, y: e.clientY };
-    if (ED) { if (ED.tool !== 'hand') { gesture.type = 'paint'; ED.paintAt(e.clientX, e.clientY, true); } else gesture.type = 'pan'; return; }
+    if (ED) { edFold(); if (ED.tool !== 'hand') { gesture.type = 'paint'; ED.paintAt(e.clientX, e.clientY, true); } else gesture.type = 'pan'; return; }
     longTimer = setTimeout(() => { if (gesture && gesture.type === 'tap') { gesture.type = 'long'; const hit = view.pickEnt(gesture.x, gesture.y, 1.4); if (hit && G.own(hit)) G.selectType(hit); } }, 520);
   } else if (touches.size === 2) {
     if (ED && gesture && gesture.type === 'paint') ED.endStroke();
@@ -950,7 +956,9 @@ function openSettings(tab) {
     panes.display.append(tog('fof', 'Friend-or-foe colours: you blue, allies teal, enemies red'),
       sel('jobs', 'Job markers on my units', [['all', 'All units'], ['some', 'Only idle and fighting units'], ['off', 'Off']]),
       h('div', { class: 'legend' }, ...[[JOB.fight, 'Fighting'], [JOB.gold, 'Mining gold'], [JOB.lumber, 'Chopping lumber'], [JOB.build, 'Constructing'], [JOB.move, 'Moving'], [JOB.idle, 'Idle']].map(([j, t]) => h('span', {}, h('i', { style: `background:${JOB_COL[j]}` }), tl(t)))),
-      tog('shadows', 'Shadows'), tog('bloom', 'Glow and light effects'), sel('scale', 'Resolution', [['1', '100%'], ['0.75', '75%'], ['0.5', '50%']]));
+      tog('shadows', 'Shadows'), tog('bloom', 'Glow and light effects'), sel('scale', 'Resolution', [['1', '100%'], ['0.75', '75%'], ['0.5', '50%']]),
+      tog('webgl', 'Compatibility mode (use WebGL)'),
+      h('p', { class: 'note', text: `${tl('Turn this on if the picture flickers, breaks up or the game crashes. It takes effect after the page reloads.')} ${gpuText()}` }));
     panes.sound.append(slider('music', 'Music', v => audio.set({ vol: { music: v } })), slider('sfx', 'Sound effects', v => { audio.set({ vol: { sfx: v } }); audio.play('select'); }), tog('muted', 'Mute all sound'),
       sel('voice', 'Voice announcements', [['all', 'Every event'], ['important', 'Only important events'], ['off', 'Off']]), slider('voiceVol', 'Voice volume'),
       h('button', { text: tl('Test voice'), onclick: () => { const v = settings.voice, vv = settings.voiceVol; settings.voice = 'all'; settings.voiceVol = $('#set-voiceVol').value / 100; alerts.say(tl('Your base is under attack!'), 3); settings.voice = v; settings.voiceVol = vv; } }),
@@ -997,7 +1005,10 @@ function openSettings(tab) {
         settings.music = $('#set-music').value / 100; settings.sfx = $('#set-sfx').value / 100; settings.muted = $('#set-muted').checked; applySound();
         settings.scale = +$('#set-scale').value; settings.ui = $('#set-ui').value; settings.nick = nick.value.replace(/[\u0000-\u001f]/g, '').slice(0, 20);
         settings.keys = Object.fromEntries(Object.entries(kb).filter(([k, v]) => ACT[k] && v !== ACT[k].def));
-        store.set('settings', settings); view.setQuality({ shadows: settings.shadows, bloom: settings.bloom, scale: settings.scale });
+        const glChanged = $('#set-webgl').checked !== !!settings.webgl; settings.webgl = $('#set-webgl').checked;
+        store.set('settings', settings);
+        // Switching renderers needs a fresh page. Reload now from the menus; during a game or in the editor, wait so nothing is lost.
+        if (glChanged) { if ((!G || G.mode === 'attract') && !ED && !server && !conn) { closeModal(); location.reload(); return; } toast(tl('Compatibility mode takes effect the next time the game is opened.')); } view.setQuality({ shadows: settings.shadows, bloom: settings.bloom, scale: settings.scale });
         view.fof = settings.fof; view.jobs = settings.jobs; cardSig = ''; toolTitles();
         document.body.classList.toggle('tablet', isTouchUI()); renderWho(); closeModal();
       } })));
@@ -1143,7 +1154,7 @@ $('#langSel').onchange = e => changeLang(e.target.value);
 function changeLang(code) {
   settings.lang = setLang(code); store.set('settings', settings);
   applyStatic(); renderWho(); renderNet(); applySound();
-  if (view.backend) $('#gpu').textContent = tl(view.backend === 'WebGPU' ? 'Rendering with WebGPU' : 'WebGPU unavailable here, using WebGL 2');
+  if (view.backend) $('#gpu').textContent = gpuText();
   $('#chatTo').textContent = tl(chatTeam ? 'Team' : 'All');
   cardSig = ''; infoSig = ''; $('#jobs').replaceChildren(); toolTitles(); if (G) { G.hudT = 0; G.plT = 0; if (G.target) G.setTarget(G.target); }
   if ($('#lobby').classList.contains('on')) renderLobby();
@@ -1361,12 +1372,14 @@ class Editor {
       p.append(h('h3', { text: tl(title) })); const g = h('div', { class: 'tools' });
       for (const [id, label, col] of list) {
         const b = h('button', { 'data-t': id }, col ? h('span', { class: 'sw', style: `background:${col}` }) : null, tl(label));
-        b.onclick = () => { if (id[0] === 'b') this.brush = +id[1]; else this.tool = id; this.palette(); };
+        b.onclick = () => { if (id[0] === 'b') this.brush = +id[1]; else this.tool = id; this.palette(); edFold(); };
         if (id === this.tool || id === 'b' + this.brush) b.classList.add('on');
         g.append(b);
       }
       p.append(g);
     }
+    const cur = ETOOLS.flatMap(t => t[1]).find(t => t[0] === this.tool) || ['', '', ''];
+    $('#eTool').replaceChildren(cur[2] ? h('span', { class: 'sw', style: `background:${cur[2]}` }) : null, tl(cur[1]), this.tool === 'hand' ? '' : ' · ' + tl(['Small', 'Medium', 'Large'][this.brush - 1]), ' ▾');
     p.append(h('p', { class: 'note', text: tl('{w} × {h} · {s} starts · {m} mines · {c} camps · {t} trees', { w: this.map.w, h: this.map.h, s: this.map.starts.length, m: this.map.mines.length, c: this.map.camps.length, t: this.map.trees.size }) }));
   }
   syncEnts() {
@@ -1497,6 +1510,13 @@ $('#ePublish').onclick = () => {
 $('#eLib').onclick = () => openLibrary((m, code) => { const dm = decodeMap(code); if (dm) new Editor(dm); });
 $('#eTest').onclick = () => { ED.save(true); const iss = validateMap(ED.map); if (iss.length) return toast(tl(iss[0])); const m = cloneMap(ED.map); startLocal(m, m.starts.length >= 4 ? 'coop' : 'duel', settings.pick, settings.fog); };
 $('#eExit').onclick = () => { if (ED) ED.save(true); leave(); };
+// Phone layout: open/close the folded tool palette and the extra file buttons (no effect on wide screens).
+function edFold(which) {
+  const ed = $('#editor');
+  for (const [k, btn] of [['pal', '#eTool'], ['more', '#eMore']]) { const on = k === which && !ed.classList.contains(k); ed.classList.toggle(k, on); $(btn).setAttribute('aria-expanded', on); }
+}
+$('#eTool').onclick = () => edFold('pal');
+$('#eMore').onclick = () => edFold('more');
 $('#eName').addEventListener('change', () => ED && ED.save(true));
 
 // ---------- main loop ----------
@@ -1507,9 +1527,9 @@ function loop(t) {
   requestAnimationFrame(loop);
 }
 async function boot() {
-  try { await view.init({ shadows: settings.shadows, bloom: settings.bloom, scale: settings.scale, forceWebGL: /[?&]gl=1/.test(location.search) }); }
+  try { await view.init({ shadows: settings.shadows, bloom: settings.bloom, scale: settings.scale, forceWebGL: forceWebGL() }); }
   catch (e) { console.error(e); $('#boot').textContent = tl('This browser cannot start WebGPU or WebGL 2. Try a recent Chrome, Edge or Safari.'); return; }
-  $('#gpu').textContent = tl(view.backend === 'WebGPU' ? 'Rendering with WebGPU' : 'WebGPU unavailable here, using WebGL 2');
+  $('#gpu').textContent = gpuText();
   startAttract(); showScreen('title'); renderNet(); renderWho();
   applySound();
   $('#boot').remove();
