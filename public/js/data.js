@@ -22,7 +22,7 @@ export const SLOT_NAMES = ['Red', 'Blue', 'Teal', 'Violet'];
 export const CREEP = 5, NEUTRAL = 4;
 
 export const FACTIONS = [
-  { id: 'crown', name: 'Ashvale Crown', hall: 'hall', barracks: 'barracks', farm: 'farm', tower: 'tower', forge: 'forge', worker: 'worker', melee: 'footman', ranged: 'archer', heroes: ['warden', 'sage'] },
+  { id: 'crown', name: 'Ashvale Crown', hall: 'hall', barracks: 'barracks', farm: 'farm', tower: 'tower', forge: 'forge', worker: 'worker', melee: 'footman', ranged: 'archer', healer: 'priest', heroes: ['warden', 'sage'] },
   { id: 'thorn', name: 'Thornwild Clans', hall: 'lodge', barracks: 'warcamp', farm: 'burrow', tower: 'spire', forge: 'bonecraft', worker: 'gatherer', melee: 'brute', ranged: 'spearman', heroes: ['reaver', 'seer'] },
 ];
 FACTIONS.forEach(f => { f.build = [f.hall, f.barracks, f.farm, f.tower, f.forge]; });
@@ -34,7 +34,7 @@ export const randomHero = () => HEROES[Math.floor(Math.random() * HEROES.length)
 export const KINDS = [
   // ---- Ashvale Crown ----
   { id: 'hall', role: 'hall', name: 'Town Hall', b: 1, size: 3, hp: 1500, armor: 5, cost: [300, 150], bt: 45, food: 10, trains: ['worker'], drop: 1, sight: 10, desc: 'Trains workers. Workers drop gold and lumber here. +10 food.' },
-  { id: 'barracks', role: 'barracks', name: 'Barracks', b: 1, size: 3, hp: 1000, armor: 5, cost: [160, 60], bt: 28, trains: ['footman', 'archer'], sight: 7, desc: 'Trains Footmen and Archers.' },
+  { id: 'barracks', role: 'barracks', name: 'Barracks', b: 1, size: 3, hp: 1000, armor: 5, cost: [160, 60], bt: 28, trains: ['footman', 'archer', 'priest'], sight: 7, desc: 'Trains Footmen, Archers and Priests.' },
   { id: 'farm', role: 'farm', name: 'Farm', b: 1, size: 2, hp: 500, armor: 3, cost: [80, 20], bt: 16, food: 15, sight: 6, desc: 'Raises your food limit by 15.' },
   { id: 'tower', role: 'tower', name: 'Guard Tower', b: 1, size: 2, hp: 550, armor: 5, cost: [70, 80], bt: 22, dmg: 14, range: 7, cd: 1.1, proj: 1, sight: 10, desc: 'Shoots nearby enemies.' },
   { id: 'forge', role: 'forge', name: 'Forge', b: 1, size: 2, hp: 650, armor: 5, cost: [140, 80], bt: 25, research: 1, sight: 6, desc: 'Researches weapon and armor upgrades for soldiers.' },
@@ -67,6 +67,10 @@ export const KINDS = [
   { id: 'upw2', research: 'w', lvl: 2, name: 'Weapons II', cost: [175, 100], bt: 40, desc: '+2 more attack for your soldiers.' },
   { id: 'upa1', research: 'a', lvl: 1, name: 'Armor I', cost: [100, 50], bt: 30, desc: '+2 armor for your soldiers.' },
   { id: 'upa2', research: 'a', lvl: 2, name: 'Armor II', cost: [175, 100], bt: 40, desc: '+2 more armor for your soldiers.' },
+  // ---- added later (kept at the end so earlier kinds keep their numbers) ----
+  // Priest: a little weaker than the Archer, and heals the most hurt ally nearby every few seconds by itself.
+  { id: 'priest', role: 'healer', name: 'Priest', u: 1, r: 0.36, hp: 260, armor: 0, spd: 2.7, dmg: 10, range: 5, cd: 1.7, proj: 1, cost: [140, 30], food: 2, bt: 18, sight: 8, xp: 30,
+    heal: 25, hcd: 2.5, hrange: 5.5, desc: 'Heals the most hurt ally nearby every few seconds. Weak ranged attack.' },
 ];
 export const KI = {};
 KINDS.forEach((k, i) => { k.i = i; KI[k.id] = k; });
@@ -120,7 +124,7 @@ export const CAMPS = [null, ['ashwolf', 'ashwolf'], ['ashwolf', 'hexer', 'ashwol
 export const KFIELDS = {
   hp: [1, 4000, 1], mana: [0, 1000, 10], armor: [0, 30, 1], dmg: [0, 500, 1], range: [0.3, 12, 0.1], cd: [0.2, 10, 0.05],
   spd: [0.5, 6, 0.1], sight: [0, 16, 1], gold: [0, 2000, 5], lumber: [0, 2000, 5], bt: [1, 300, 1], food: [0, 50, 1],
-  xp: [0, 500, 5], bounty: [0, 500, 1],
+  xp: [0, 500, 5], bounty: [0, 500, 1], heal: [0, 300, 1], hcd: [0.5, 20, 0.1], hrange: [1, 10, 0.5],
 };
 export const AFIELDS = { mana: [0, 500, 5], cd: [0.5, 120, 0.5], dmg: [0, 1000, 5], heal: [0, 1000, 5], per: [0, 200, 1], radius: [0.5, 12, 0.1], range: [1, 16, 0.5], dur: [0.5, 60, 0.5] };
 export const MINE_GOLD = 6000; // default gold in a mine; snapshots carry up to 6300

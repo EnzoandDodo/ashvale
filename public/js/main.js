@@ -30,6 +30,7 @@ const PATHS = {
   back: '<path d="M21 11H8.8l4.6-4.6L12 5l-7 7 7 7 1.4-1.4L8.8 13H21z"/>',
   worker: '<path d="M12 2.5a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4zM6.5 21.5V15c0-3 2.4-5 5.5-5s5.5 2 5.5 5v6.5z"/>',
   footman: '<path d="M12 2 4 5v6c0 5.2 3.4 9.2 8 11 4.6-1.8 8-5.8 8-11V5zm0 3.2 5 1.9V11c0 3.6-2.1 6.5-5 8z"/>',
+  priest: '<path d="M11 2h2v3h3v2h-3v3h-2V7H8V5h3zM7 11h10l2 11H5zm4 3v2H9v2h2v2h2v-2h2v-2h-2v-2z"/>',
   archer: '<path d="M6 2c8.5 3 8.5 17 0 20l-1-1.8c6.4-3.2 6.4-13.2 0-16.4zM5 11h12.5l-2.5-2.5 1.4-1.4L21.3 12l-4.9 4.9L15 15.5l2.5-2.5H5z"/>',
   lock: '<path d="M12 2a5 5 0 0 1 5 5v3h1.5A1.5 1.5 0 0 1 20 11.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 20.5v-9A1.5 1.5 0 0 1 5.5 10H7V7a5 5 0 0 1 5-5zm0 2a3 3 0 0 0-3 3v3h6V7a3 3 0 0 0-3-3zm0 9.2a2 2 0 0 0-1 3.7V19h2v-2.1a2 2 0 0 0-1-3.7z"/>',
   hero: '<path d="M2.5 8 7 12l5-7.5L17 12l4.5-4L19 19H5zM5 20.5h14V22H5z"/>',
@@ -120,6 +121,7 @@ const ACTIONS = [
   ['t_worker', 'Buildings', 'Train Worker / Gatherer', 'KeyQ', 'hall'],
   ['t_melee', 'Buildings', 'Train Footman / Brute', 'KeyQ', 'barracks'],
   ['t_ranged', 'Buildings', 'Train Archer / Spearthrower', 'KeyW', 'barracks'],
+  ['t_healer', 'Buildings', 'Train Priest', 'KeyE', 'barracks'],
   ['r_w', 'Buildings', 'Research weapons', 'KeyQ', 'forge'],
   ['r_a', 'Buildings', 'Research armor', 'KeyW', 'forge'],
   ['rally', 'Buildings', 'Set rally point', 'KeyR', 'hall,barracks'],
@@ -1632,9 +1634,10 @@ const OD_CATS = [
   ['abil', 'Abilities', () => Object.keys(ABIL).map(id => ({ id, name: ABIL[id].name, abil: true }))],
 ];
 const KF_LABEL = { hp: 'Hit points', mana: 'Mana', armor: 'Armor', dmg: 'Attack damage', range: 'Attack range', cd: 'Seconds between attacks', spd: 'Move speed', sight: 'Sight range',
-  gold: 'Gold cost', lumber: 'Lumber cost', bt: 'Build or train time (s)', xp: 'Experience', bounty: 'Gold bounty' };
+  gold: 'Gold cost', lumber: 'Lumber cost', bt: 'Build or train time (s)', xp: 'Experience', bounty: 'Gold bounty',
+  heal: 'Healing per heal', hcd: 'Seconds between heals', hrange: 'Healing range' };
 const AF_LABEL = { mana: 'Mana cost', cd: 'Cooldown (s)', dmg: 'Damage', heal: 'Healing', per: 'Extra per hero level', radius: 'Area radius', range: 'Cast range', dur: 'Duration (s)' };
-const facName = id => { const f = FACTIONS.find(f => [...f.build, f.worker, f.melee, f.ranged, ...f.heroes].includes(id)); return f ? tl(f.name) : ''; };
+const facName = id => { const f = FACTIONS.find(f => [...f.build, f.worker, f.melee, f.ranged, f.healer, ...f.heroes].includes(id)); return f ? tl(f.name) : ''; };
 const catOf = id => ABIL[id] ? 'abil' : (OD_CATS.find(([, , list]) => list().some(k => k.id === id)) || ['bld'])[0];
 // Two levels: a category tab with its list of objects, then one object's numbers.
 // Done on an object returns to the list; Close on the list returns to where the window was opened from.

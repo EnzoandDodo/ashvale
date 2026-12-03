@@ -7,7 +7,7 @@ import { FX, makeCloudTex } from './fx.js';
 import { MODELS, CAP, CRITTERS, METAL, AXIS, T, pivots, SCAFFOLD, RUBBLE } from './models.js';
 const CREEP = 5, NEUTRAL = 4;
 const hitName = k => k.b ? 'hitBuilding' : (k.armor >= 2 || k.hero || k.id === 'stonehide') ? 'hitMetal' : 'hitFlesh';
-const shotName = k => k.role === 'tower' ? 'tower' : k.id === 'spearman' ? 'throw' : (k.id === 'hexer' || k.id === 'sage' || k.id === 'seer') ? 'magic' : 'bow';
+const shotName = k => k.role === 'tower' ? 'tower' : k.id === 'spearman' ? 'throw' : (k.id === 'hexer' || k.id === 'sage' || k.id === 'seer' || k.id === 'priest') ? 'magic' : 'bow';
 const dieName = k => k.b ? 'collapse' : (k.id === 'ashwolf' || k.id === 'spiritwolf') ? 'dieBeast' : k.id === 'stonehide' ? 'dieStone' : 'dieHuman';
 
 const PI = Math.PI;
@@ -27,6 +27,7 @@ const PROJ = {
   sage: { c: [3.2, 2.8, 1.4], L: [1, 0.88, 0.5], s: 0.3 },
   seer: { c: [1.1, 3.2, 1.5], L: [0.4, 1, 0.55], s: 0.3 },
   hexer: { c: [2.3, 0.8, 3.4], L: [0.7, 0.3, 1], s: 0.27 },
+  priest: { c: [2.6, 2.6, 2.0], L: [0.9, 0.9, 0.7], s: 0.22 },
 };
 // Weapon trails for heroes; everyone else gets a faint grey streak.
 const TRAIL = { warden: [1.2, 1.5, 2.1], reaver: [2.2, 0.8, 0.35] };
@@ -625,6 +626,10 @@ export class View {
         this.ring(x, z, [1.5, 1.2, 0.45], 7, 0.7); fx.flash(x, y + 1.5, z, [1, 0.8, 0.35], 22, 0.6, 9, 4, 1.6);
         for (let i = 0; i < 36; i++) { const a = rnd(0, 6.3), r = rnd(0, 3.5); fx.add({ x: x + Math.cos(a) * r, y: y + 0.2, z: z + Math.sin(a) * r, vx: 0, vy: rnd(1.2, 2.6), vz: 0, life: rnd(0.8, 1.3), s0: 0.16, s1: 0.03, c: [3, 2.4, 0.9], w: 1, g: 0, drag: 0.3, fade: 'in' }); }
         break;
+      case 'pheal': // a Priest's heal: a small green glow and a few motes on the healed unit
+        fx.flash(x, y + 0.9, z, [0.5, 1, 0.5], 6, 0.35, 3, 1.2, 0);
+        for (let i = 0; i < 10; i++) { const a = rnd(0, 6.3), r = rnd(0, 0.45); fx.add({ x: x + Math.cos(a) * r, y: y + 0.3, z: z + Math.sin(a) * r, vx: 0, vy: rnd(0.8, 1.6), vz: 0, life: rnd(0.6, 0.9), s0: 0.16, s1: 0.02, c: [0.8, 2.4, 0.9], w: 1, g: 0, drag: 0 }); }
+        break;
       case 'mend': // Mend: soft green-gold light rising from the healed
         this.ring(x, z, [1, 3, 1.2], 4.5, 0.7); fx.flash(x, y + 1.2, z, [0.55, 1, 0.55], 16, 0.8, 9, 4.6, 0);
         for (let i = 0; i < 46; i++) { const a = rnd(0, 6.3), r = rnd(0, 4.5); fx.add({ x: x + Math.cos(a) * r, y: y + 0.1, z: z + Math.sin(a) * r, vx: 0, vy: rnd(0.9, 2), vz: 0, life: rnd(0.9, 1.5), s0: 0.18, s1: 0.03, c: [1.3, 3, 1.4], w: 1, g: 0, drag: 0.2, fade: 'in' }); }
@@ -1024,7 +1029,7 @@ export class View {
       if (e.swingT > 0) { e.swingT += dt / 0.38; if (e.swingT >= 1) e.swingT = 0; }
       if (e.flash > 0) e.flash = Math.max(0, e.flash - dt * 6);
       const moving = e.spd > 0.4 ? 1 : 0, an = this.an;
-      const caster = k.proj && (k.hero || k.id === 'hexer'), bow = k.proj && !caster && k.id !== 'spearman', beast = !!(this.km[e.k].model.piv && this.km[e.k].model.piv.jaw);
+      const caster = k.proj && (k.hero || k.id === 'hexer' || k.id === 'priest'), bow = k.proj && !caster && k.id !== 'spearman', beast = !!(this.km[e.k].model.piv && this.km[e.k].model.piv.jaw);
       const leg = Math.sin(e.walk) * (beast ? 0.85 : k.hero ? 0.6 : 0.7) * moving, bob = Math.abs(Math.sin(e.walk)) * (beast ? 0.07 : 0.05) * moving;
       let swing = 0, armL = 0, head = 0, headX = 0, jaw = 0, tilt = 0, lunge = 0, roll = 0, breathe = 0;
       if (!k.b) {

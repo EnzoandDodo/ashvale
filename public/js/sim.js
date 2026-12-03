@@ -453,6 +453,19 @@ export class Sim {
   }
 
   // ---------- per-tick updates ----------
+  // Healers (Priest) mend the most hurt allied unit in range on their own, every few seconds.
+  healerTick(e, dt) {
+    if ((e.healT = (e.healT || 0) - dt) > 0) return;
+    let best = null, bf = 0.999;
+    for (const t of this.ents.values()) {
+      if (t === e || !t.k.u || !this.alive(t) || t.o >= 4 || this.isEnemy(e, t)) continue;
+      const f = t.hp / this.maxHp(t); if (f >= bf || Math.hypot(t.x - e.x, t.z - e.z) > e.k.hrange) continue;
+      best = t; bf = f;
+    }
+    if (!best) { e.healT = 0.5; return; }
+    best.hp = Math.min(this.maxHp(best), best.hp + e.k.heal); e.healT = e.k.hcd;
+    e.face = Math.atan2(best.x - e.x, best.z - e.z); this.fxAdd('pheal', best.x, best.z, e.o, Math.round(e.k.heal));
+  }
   updUnit(e) {
     const dt = TICK, k = e.k;
     if (e.st === 'd') { e.resp -= dt; if (e.resp <= 0) this.respawnHero(e); return; }
@@ -465,6 +478,7 @@ export class Sim {
     if (e.o < 4 && this.tickN % 10 === 0 && e.hp > 0) {
       const H = this.halls[e.o]; if (H) for (const b of H) if (Math.hypot(b.x - e.x, b.z - e.z) < 7) { if (e.hp < this.maxHp(e)) e.regenT = this.time; e.hp = Math.min(this.maxHp(e), e.hp + this.maxHp(e) * 0.015 * 0.5); break; }
     }
+    if (k.heal) this.healerTick(e, dt);
     if (e.castT > 0) { e.castT -= dt; e.st = 's'; return; }
     e.st = 'i';
     const o = e.ord, camp = k.creep && this.camps[e.camp];
@@ -1046,8 +1060,10 @@ class AI {
       const k = order.map(id => KI[id]).find(k => s.canResearch(P, k)); if (k) this.cmd({ k: 'r', b: b.id, kind: k.id });
     }
     for (const b of has(F.barracks)) if (b.bp >= 1 && b.q.length < 2) {
-      const m = army.filter(e => e.k.role === 'melee').length, r = army.filter(e => e.k.role === 'ranged').length;
-      this.cmd({ k: 'r', b: b.id, kind: r < (m + r + 1) * ratio ? F.ranged : F.melee });
+      const m = army.filter(e => e.k.role === 'melee').length, r = army.filter(e => e.k.role === 'ranged').length, hl = army.filter(e => e.k.role === 'healer').length;
+      // about one healer for every five soldiers, once there is an army to look after
+      const kind = F.healer && m + r >= 4 && hl < Math.floor((m + r) / 5) ? F.healer : r < (m + r + 1) * ratio ? F.ranged : F.melee;
+      this.cmd({ k: 'r', b: b.id, kind });
     }
 
     // --- defend: anything hitting our buildings, or enemy soldiers near the base, calls the army home ---

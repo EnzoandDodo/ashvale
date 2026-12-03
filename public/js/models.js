@@ -71,6 +71,18 @@ const archer = { h: 1.35, parts: [
   P('box', [.02, .02, .5], [.22, .4, .22], '#c9b38a', { a: 'swing' }), P('box', [.04, .05, .06], [.22, .4, .48], DSTEEL, { a: 'swing' }),
 ] };
 
+// Priest: white and blue robe, hood, a staff with a glowing light.
+const priest = { h: 1.4, parts: [
+  P('cone', [.5, .66, .5], [0, .33, 0], '#e8e2d2'), P('cyl', [.52, .05, .52], [0, .04, 0], T), P('box', [.32, .3, .24], [0, .7, 0], '#e8e2d2'),
+  P('box', [.08, .5, .02], [0, .5, .2], T), P('box', [.34, .05, .26], [0, .58, 0], GOLD),
+  P('box', [.22, .23, .22], [0, .93, .01], SKIN, { a: 'head' }), P('box', [.05, .06, .05], [0, .91, .13], NOSE, { a: 'head' }),
+  P('sph', [.3, .3, .3], [0, 1.0, -.03], '#d9d2bf', { a: 'head' }), P('cone', [.2, .22, .18], [0, 1.14, -.1], '#d9d2bf', { a: 'head', r: [-.5, 0, 0] }),
+  P('box', [.11, .3, .12], [-.22, .66, 0], '#e8e2d2', { a: 'armL' }), P('box', [.09, .08, .09], [-.22, .5, 0], SKIN, { a: 'armL' }),
+  P('box', [.11, .3, .12], [.22, .66, 0], '#e8e2d2', { a: 'swing' }), P('box', [.09, .08, .09], [.22, .5, .03], SKIN, { a: 'swing' }),
+  P('box', [.04, 1.1, .04], [.22, .6, .1], '#6b4a2a', { a: 'swing' }), P('cyl', [.12, .04, .12], [.22, 1.15, .1], GOLD, { a: 'swing' }),
+  P('ico', [.14, .14, .14], [.22, 1.24, .1], '#fff6c8', { a: 'swing', glow: 1 }),
+] };
+
 const warden = { h: 2.0, s: 1.25, parts: [
   ...both(P('box', [.18, .3, .2], [-.13, .27, 0], STEEL, { a: 'legL' })), ...both(P('box', [.2, .12, .27], [-.13, .06, .04], DSTEEL, { a: 'legL' })),
   ...both(P('sph', [.14, .1, .1], [-.13, .34, .1], GOLD, { a: 'legL' })),
@@ -429,12 +441,12 @@ function addRanks(M, orc, hero, accent) {
     for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; add(5, P('ico', [.07, .07, .07], [Math.sin(a) * .22, top + .3, hz + Math.cos(a) * .22], accent, { a: 'head', glow: 1 })); }
   }
 }
-addRanks(footman, 0, 0, '#ffd34d'); addRanks(archer, 0, 0, '#ffd34d'); addRanks(brute, 1, 0, '#ff6a2a'); addRanks(spearman, 1, 0, '#ff6a2a');
+addRanks(footman, 0, 0, '#ffd34d'); addRanks(archer, 0, 0, '#ffd34d'); addRanks(priest, 0, 0, '#ffd34d'); addRanks(brute, 1, 0, '#ff6a2a'); addRanks(spearman, 1, 0, '#ff6a2a');
 addRanks(warden, 0, 1, '#7fe0ff'); addRanks(sage, 0, 1, '#ffe27a'); addRanks(reaver, 1, 1, '#ff3a2a'); addRanks(seer, 1, 1, GREEN);
 
-export const MODELS = { worker, footman, archer, warden, sage, gatherer, brute, spearman, reaver, seer, ashwolf, spiritwolf, hexer, stonehide,
+export const MODELS = { worker, footman, archer, priest, warden, sage, gatherer, brute, spearman, reaver, seer, ashwolf, spiritwolf, hexer, stonehide,
   hall, barracks, farm, tower, forge, lodge, warcamp, burrow, spire, bonecraft, mine };
-export const CAP = { worker: 200, footman: 160, archer: 160, gatherer: 200, brute: 160, spearman: 160, warden: 6, sage: 6, reaver: 6, seer: 6, hall: 24, barracks: 32, farm: 72, tower: 40, forge: 16,
+export const CAP = { worker: 200, footman: 160, archer: 160, priest: 120, gatherer: 200, brute: 160, spearman: 160, warden: 6, sage: 6, reaver: 6, seer: 6, hall: 24, barracks: 32, farm: 72, tower: 40, forge: 16,
   lodge: 24, warcamp: 32, burrow: 72, spire: 40, bonecraft: 16, mine: 24, ashwolf: 40, hexer: 40, stonehide: 16, spiritwolf: 16 };
 // Which axis each animation turns about.
 export const AXIS = { legL: 'x', legR: 'x', armL: 'x', swing: 'x', jaw: 'x', head: 'y', tail: 'y', flag: 'y', spin: 'y', mill: 'z', wingL: 'z', wingR: 'z', bob: 't' };
