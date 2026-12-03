@@ -26,6 +26,15 @@ npx serve public
 
 To publish it, upload `public/` to any static host (GitHub Pages, Cloudflare Pages, Netlify…). It must be served over HTTPS.
 
+### GitHub Pages (automatic)
+
+`.github/workflows/pages.yml` publishes `public/` every time `main` changes. To turn it on once:
+
+1. In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
+2. Push or merge to `main`, or run the workflow by hand from the **Actions** tab.
+
+The site appears at `https://<owner>.github.io/<repo>/`. GitHub Pages on a private repository needs a paid GitHub plan; on the free plan the repository must be public.
+
 ## Good to know
 
 - **Fog of war is enforced on each player's screen.** In online games on claude.ai the host still sends the whole game to everyone, so a modified page could see through fog.
