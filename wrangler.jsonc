@@ -1,0 +1,9 @@
+// Cloudflare Workers config: serves the static game in public/.
+// Deploy with `npx wrangler deploy`, or connect this repository in the Cloudflare dashboard.
+{
+  "name": "ashvale",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public"
+  }
+}

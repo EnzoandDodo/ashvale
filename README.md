@@ -35,6 +35,15 @@ To publish it, upload `public/` to any static host (GitHub Pages, Cloudflare Pag
 
 The site appears at `https://<owner>.github.io/<repo>/`. GitHub Pages on a private repository needs a paid GitHub plan; on the free plan the repository must be public.
 
+### Cloudflare
+
+`wrangler.jsonc` serves `public/` as a Cloudflare Worker with static assets (no server code yet). Pick one:
+
+- **From your computer**: `npx wrangler login`, then `npx wrangler deploy`. The site appears at `https://ashvale.<your-subdomain>.workers.dev`.
+- **Automatic on every push**: in the Cloudflare dashboard open **Workers & Pages → Create → Import a repository**, choose this repository, and keep the deploy command `npx wrangler deploy`. Every push to `main` then redeploys.
+
+Try it locally with `npx wrangler dev` (opens <http://localhost:8787>). GitHub Pages and Cloudflare can run side by side.
+
 ## Good to know
 
 - **Fog of war is enforced on each player's screen.** In online games on claude.ai the host still sends the whole game to everyone, so a modified page could see through fog.
