@@ -52,7 +52,7 @@ Try it locally with `npx wrangler dev` (opens <http://localhost:8787>). GitHub P
 
 Without this the site works with guests only. To turn it on:
 
-1. In the [Google Cloud console](https://console.cloud.google.com/), create a project, then open **APIs & Services → OAuth consent screen** (also called *Google Auth Platform*). Choose **External**, fill in the app name and support email, and publish the app. Only the basic `openid` and `profile` scopes are used, so no review is needed.
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project, then open [Google Auth Platform](https://console.cloud.google.com/auth/overview). Choose **External** and fill in the app name and support email. Either add players under **Audience → Test users** (up to 100, no further setup), or publish the app: that needs the **Branding** page complete, with the home page `https://ashvale.<your-subdomain>.workers.dev/`, the privacy policy `https://ashvale.<your-subdomain>.workers.dev/privacy` (`public/privacy.html`) and the authorized domain `<your-subdomain>.workers.dev`.
 2. Open **Credentials → Create credentials → OAuth client ID**, type **Web application**. Under **Authorized redirect URIs** add `https://ashvale.<your-subdomain>.workers.dev/api/auth/callback` (and the same path on any custom domain).
 3. In the Cloudflare dashboard open **Workers & Pages → ashvale → Settings → Variables and Secrets** and add two variables of type **Secret**: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Never put them in `wrangler.jsonc` or commit them.
 
