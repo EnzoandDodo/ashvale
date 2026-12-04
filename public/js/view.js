@@ -95,6 +95,12 @@ function geo(kind) {
   }
 }
 
+// Flag an instanced mesh's first n instances for upload (not the whole buffer, which can hold hundreds more).
+function markUsed(mesh, n) {
+  const m = mesh.instanceMatrix, c = mesh.instanceColor;
+  m.clearUpdateRanges(); m.addUpdateRange(0, n * 16); m.needsUpdate = true;
+  if (c) { c.clearUpdateRanges(); c.addUpdateRange(0, n * 3); c.needsUpdate = true; }
+}
 // Bake a list of [geometry, matrix, colour] into one geometry with vertex colours.
 // shadeH (buildings): bake a hand-painted look into the vertex colours: darker, cooler feet fading up into
 // sunlit tops, brighter upward faces, darker undersides, and a small colour wobble from part to part.
@@ -1344,7 +1350,7 @@ export class View {
     this.updRubble(dt, now);
     for (const p of this.skm.meshes) { p.mesh.count = this.scafN; p.mesh.visible = this.scafN > 0; if (this.scafN) { p.mesh.instanceMatrix.needsUpdate = true; if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true; } }
     ur.count = urN; ur.visible = urN > 0; if (urN) { ur.instanceMatrix.needsUpdate = true; ur.instanceColor.needsUpdate = true; }
-    this.km.forEach((km, ki) => { if (!km) return; const n = Math.min(km.cap, counts[ki]); for (const p of km.meshes) { p.mesh.count = n; p.mesh.visible = n > 0; if (n) { p.mesh.instanceMatrix.needsUpdate = true; if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true; } } });
+    this.km.forEach((km, ki) => { if (!km) return; const n = Math.min(km.cap, counts[ki]); for (const p of km.meshes) { p.mesh.count = n; p.mesh.visible = n > 0; if (n) markUsed(p.mesh, n); } });
     // selection rings
     { const am = this.auraMesh; am.count = auraN; am.visible = auraN > 0; if (auraN) { am.instanceMatrix.needsUpdate = true; am.instanceColor.needsUpdate = true; } }
     const sm = this.selMesh; sm.count = Math.min(128, selList.length);

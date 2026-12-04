@@ -178,8 +178,8 @@ const kn = k => k ? tl(k.name) : '', kd = k => k && k.desc ? tl(k.desc) : '', sn
 const pickLabel = v => v === 'random' ? tl('Random hero') : `${tl(FACTIONS[heroFac(v)].name)} · ${tl(KI[v].name)}`;
 const pickSelect = (id, val) => { const s = h('select', { id }); for (const v of ['random', ...HEROES]) s.append(h('option', { value: v, text: pickLabel(v) })); s.value = val; return s; };
 const isTouchUI = () => settings.ui === 'tablet' || (settings.ui === 'auto' && matchMedia('(pointer: coarse)').matches);
-const ERR = { 1: "Can't build there", 2: 'Not enough gold', 3: 'Not enough lumber', 4: 'Not enough food. Build a Farm.', 5: 'Training queue is full' };
-const ERR_ICON = { 1: 'cancel', 2: 'gold', 3: 'wood', 4: 'food', 5: 'cancel' };
+const ERR = { 1: "Can't build there", 2: 'Not enough gold', 3: 'Not enough lumber', 4: 'Not enough food. Build a Farm.', 5: 'Training queue is full', 6: 'The map is full: no more units or buildings can be added' };
+const ERR_ICON = { 1: 'cancel', 2: 'gold', 3: 'wood', 4: 'food', 5: 'cancel', 6: 'cancel' };
 settings.lang = setLang(settings.lang || detectLang());
 function applyStatic() {
   document.documentElement.lang = getLang() === 'zh-Hant' ? 'zh-Hant' : 'en';

@@ -5,6 +5,7 @@ export const TICK = 0.05;
 // How far idle or marching soldiers notice enemies (creeps use their own, shorter range).
 const ACQ = 9;
 const ADJ = 0.8;
+const MAX_ENTS = 4000; // see roomFor()
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const num = (v, a, b) => clamp(Number.isFinite(+v) ? +v : 0, a, b);
 const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
@@ -200,9 +201,14 @@ export class Sim {
   }
 
   // ---------- entities ----------
+  // Entity ids are 12-bit (1-4095, the size snapshots carry). When every id is taken, nothing more is made
+  // (returns null) instead of searching for a free id forever.
   addEnt(k, o, x, z, fixedId) {
     let id = fixedId;
-    if (!id || this.ents.has(id)) { id = this.nextId; while (this.ents.has(id)) id = id % 4095 + 1; this.nextId = id % 4095 + 1; }
+    if (!id || this.ents.has(id)) {
+      if (this.ents.size >= 4095) return null;
+      id = this.nextId; while (this.ents.has(id)) id = id % 4095 + 1; this.nextId = id % 4095 + 1;
+    }
     const e = { id, k, o, x, z, hp: k.hp, face: 0, st: 'i', ac: 0, tg: 0, cd: 0, ord: null, bornT: this.time };
     if (k.u) Object.assign(e, { path: null, pkey: null, mvx: 0, mvz: 0, carry: 0, ct: null, slowT: 0, rootT: 0, rallyT: 0, frenzyT: 0, guardT: 0, hasteT: 0, weakT: 0, curseT: 0, acqT: Math.random() * 0.4, castT: 0 });
     if (k.hero) Object.assign(e, { lvl: 1, xp: 0, mana: k.mana, cds: [0, 0, 0, 0], resp: 0 });
@@ -211,7 +217,7 @@ export class Sim {
   placeBuilding(kind, o, tx, ty, force, fixedId) {
     const k = KI[kind], f = footprint(k.size, tx, ty);
     if (!this.areaFree(f, force)) return null;
-    const e = this.addEnt(k, o, f.cx, f.cz, fixedId);
+    const e = this.addEnt(k, o, f.cx, f.cz, fixedId); if (!e) return null;
     e.f = f; e.bp = force ? 1 : 0; e.hp = force ? k.hp : Math.max(1, k.hp * 0.1); e.q = []; e.qt = 0; e.rally = null;
     for (let y = f.y0; y <= f.y1; y++) for (let x = f.x0; x <= f.x1; x++) {
       const i = y * this.w + x;
@@ -243,7 +249,14 @@ export class Sim {
     }
     return [f.cx, Math.min(this.h - 1, f.y1 + 1.5)];
   }
-  spawnNear(b, kind, o) { const p = this.freeSpotNear(b.f, b.rally); const e = this.addEnt(KI[kind], o, p[0], p[1]); e.face = 0; return e; }
+  spawnNear(b, kind, o) { const p = this.freeSpotNear(b.f, b.rally); const e = this.addEnt(KI[kind], o, p[0], p[1]); if (e) e.face = 0; return e; }
+  // How full the map is: everything on it plus units still in training queues and buildings workers are on their way to.
+  // New training and building orders stop at MAX_ENTS, which leaves room for summons and creeps below the id limit.
+  roomFor(n = 1) {
+    let pend = 0;
+    for (const e of this.ents.values()) { if (e.q) for (const q of e.q) if (!KI[q].research) pend++; if (e.ord && e.ord.k === 'build' && !e.ord.bid) pend++; }
+    return this.ents.size + pend + n <= MAX_ENTS;
+  }
   team(o) { return o >= 0 && o < 4 ? this.players[o].team : -1; }
   isEnemy(a, b) {
     if (a.o === NEUTRAL || b.o === NEUTRAL) return false;
@@ -261,9 +274,23 @@ export class Sim {
     if (a.k.b) return this.rectGap(b, a.f);
     return Math.hypot(a.x - b.x, a.z - b.z) - a.k.r - b.k.r;
   }
+  // A coarse grid of everything on the map (4x4-tile cells, by centre), rebuilt every step, so a unit looking for
+  // a target only checks the cells around it instead of the whole map.
+  buildGrid() {
+    const C = 4, gw = Math.ceil(this.w / C) + 1, gh = Math.ceil(this.h / C) + 1;
+    if (!this.grid || this.grid.length !== gw * gh) this.grid = Array.from({ length: gw * gh }, () => []);
+    const g = this.grid; for (const c of g) c.length = 0; this.gw = gw; this.gh = gh;
+    for (const e of this.ents.values()) g[clamp(Math.floor(e.z / C), 0, gh - 1) * gw + clamp(Math.floor(e.x / C), 0, gw - 1)].push(e);
+  }
+  *nearby(x, z, r) {
+    if (!this.grid) { yield* this.ents.values(); return; }
+    const C = 4, gw = this.gw, gh = this.gh, x0 = clamp(Math.floor((x - r) / C), 0, gw - 1), x1 = clamp(Math.floor((x + r) / C), 0, gw - 1),
+      z0 = clamp(Math.floor((z - r) / C), 0, gh - 1), z1 = clamp(Math.floor((z + r) / C), 0, gh - 1);
+    for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) yield* this.grid[cz * gw + cx];
+  }
   acquire(e, range) {
     let best = null, bs = 1e9;
-    for (const t of this.ents.values()) {
+    for (const t of this.nearby(e.x, e.z, range + 3)) {
       if (!this.alive(t) || !this.isEnemy(e, t)) continue;
       if (Math.abs(t.x - e.x) > range + 3 || Math.abs(t.z - e.z) > range + 3) continue;
       if (e.o === CREEP && this.camps[e.camp] && Math.hypot(t.x - this.camps[e.camp].x, t.z - this.camps[e.camp].z) > 8) continue;
@@ -306,6 +333,7 @@ export class Sim {
     if (P.g < k.cost[0]) return 2;
     if (P.l < k.cost[1]) return 3;
     if (food && P.used + (k.food || 0) > P.cap) return 4;
+    if (!k.research && !this.roomFor()) return 6;
     P.g -= k.cost[0]; P.l -= k.cost[1]; return 0;
   }
   command(slot, c) {
@@ -408,7 +436,7 @@ export class Sim {
       case 'haste': for (const t of near(e.x, e.z, A.radius, friend)) t.hasteT = A.dur; this.fxAdd('haste', e.x, e.z, -1, 0); break;
       case 'dread': for (const t of near(e.x, e.z, A.radius, foe)) { t.weakT = A.dur; if (t.k.creep || (!t.ord && !t.k.worker)) this.damage(t, 1, e.id); } this.fxAdd('dread', e.x, e.z, -1, 0); break;
       case 'curse': for (const t of near(x, z, A.radius, foe)) { t.curseT = A.dur; t.slowT = A.dur; this.damage(t, 1, e.id); } this.fxAdd('curse', x, z, -1, 0); break;
-      case 'wolves': for (let n = 0; n < 2; n++) { const a = e.face + (n ? 1 : -1) * 0.9, px = e.x + Math.sin(a) * 1.2, pz = e.z + Math.cos(a) * 1.2; const w = this.addEnt(KI.spiritwolf, e.o, this.walkAt(px, pz) ? px : e.x, this.walkAt(px, pz) ? pz : e.z); w.life = A.dur; w.face = e.face; } this.fxAdd('wolves', e.x, e.z, -1, 0); break;
+      case 'wolves': for (let n = 0; n < 2; n++) { const a = e.face + (n ? 1 : -1) * 0.9, px = e.x + Math.sin(a) * 1.2, pz = e.z + Math.cos(a) * 1.2; const w = this.addEnt(KI.spiritwolf, e.o, this.walkAt(px, pz) ? px : e.x, this.walkAt(px, pz) ? pz : e.z); if (!w) break; w.life = A.dur; w.face = e.face; } this.fxAdd('wolves', e.x, e.z, -1, 0); break;
     }
   }
 
@@ -636,7 +664,7 @@ export class Sim {
     const ar = this.approach(e, f);
     if (ar === true) {
       if (!this.areaFree(f, false)) { this.refund(e.o, k); this.fxAdd('err', e.x, e.z, e.o, 1); e.ord = null; return; }
-      const b = this.placeBuilding(k.id, e.o, o.tx, o.ty, false); o.bid = b.id; e.path = null; e.pkey = null;
+      const b = this.placeBuilding(k.id, e.o, o.tx, o.ty, false); if (!b) { this.refund(e.o, k); this.fxAdd('err', e.x, e.z, e.o, 6); e.ord = null; return; } o.bid = b.id; e.path = null; e.pkey = null;
       return;
     }
     if (ar === -1) { this.refund(e.o, k); this.fxAdd('err', e.x, e.z, e.o, 1); e.ord = null; }
@@ -706,8 +734,11 @@ export class Sim {
         if (uk.research) { const P = this.players[b.o]; P.up[uk.research] = Math.max(P.up[uk.research], uk.lvl); this.fxAdd('upg', b.x, b.z, b.o, uk.i); }
         else {
           const u = this.spawnNear(b, uk.id, b.o);
-          if (b.rally) u.ord = { k: 'move', x: b.rally.x, z: b.rally.z };
-          this.fxAdd('trained', u.x, u.z, b.o, uk.i);
+          if (!u) { b.q.unshift(uk.id); b.qt = uk.bt; } // the map is full: the unit waits, ready, until there is room
+          else {
+            if (b.rally) u.ord = { k: 'move', x: b.rally.x, z: b.rally.z };
+            this.fxAdd('trained', u.x, u.z, b.o, uk.i);
+          }
         }
       }
     } else b.st = 'i';
@@ -718,10 +749,16 @@ export class Sim {
     for (const e of this.ents.values()) if (e.k.u && e.st !== 'd') us.push(e);
     for (const e of us) { e.moving = !!(e.mvx || e.mvz); e.x += e.mvx; e.z += e.mvz; e.mvx = e.mvz = 0; }
     const ghost = e => e.k.worker && e.ord && e.ord.k === 'gather';
+    // sweep along x: sorted by x, each unit only checks the ones after it that are close enough in x to touch
+    // (n log n instead of every pair, so big armies stay fast)
+    let maxR = 0; for (const e of us) { if (e.k.r > maxR) maxR = e.k.r; e.sx = e.x; }
+    us.sort((a, b) => a.sx - b.sx);
+    const reach = maxR * 2 + 0.05;
     for (let i = 0; i < us.length; i++) {
       const a = us[i];
       for (let j = i + 1; j < us.length; j++) {
-        const b = us[j], dx = b.x - a.x, dz = b.z - a.z, min = a.k.r + b.k.r;
+        const b = us[j]; if (b.sx - a.sx > reach) break;
+        const dx = b.x - a.x, dz = b.z - a.z, min = a.k.r + b.k.r;
         if (dx > min || dx < -min || dz > min || dz < -min) continue;
         const d2 = dx * dx + dz * dz; if (d2 >= min * min || (ghost(a) && ghost(b))) continue;
         let d = Math.sqrt(d2), nx, nz;
@@ -797,6 +834,7 @@ export class Sim {
   step() {
     if (this.over) return;
     this.time += TICK; this.tickN++;
+    this.buildGrid();
     if (this.tickN % 10 === 1) {
       this.halls = [[], [], [], []];
       for (const e of this.ents.values()) if (e.o < 4 && e.k.drop && e.bp >= 1) this.halls[e.o].push(e);
@@ -968,12 +1006,10 @@ class AI {
   // Fast reactions between strategic thinks: retreat, kite, focus fire.
   micro() {
     const s = this.s, P = this.P, L = this.L, hall = (s.halls[P.slot] || [])[0];
-    const army = [], foes = [];
-    for (const e of s.ents.values()) {
-      if (!s.alive(e)) continue;
-      if (e.o === P.slot) { if (e.k.u && !e.k.worker) army.push(e); }
-      else if (e.k.u && e.o !== NEUTRAL && s.isEnemy(e, { o: P.slot })) foes.push(e);
-    }
+    const army = [], me = { o: P.slot };
+    for (const e of s.ents.values()) if (e.o === P.slot && e.k.u && !e.k.worker && s.alive(e)) army.push(e);
+    // enemies are looked up near each unit through the sim's grid, not by scanning the whole map per unit
+    const isFoe = e => e.o !== P.slot && e.k.u && e.o !== NEUTRAL && s.alive(e) && s.isEnemy(e, me);
     for (const u of army) {
       const r = u.hp / s.maxHp(u);
       // pull back badly hurt units to heal at the hall, then send them back
@@ -990,7 +1026,7 @@ class AI {
       if (!busy) continue;
       // archers and spearthrowers step back from melee attackers while reloading
       if (L >= 2 && u.k.proj && u.cd > 0.3 && u.ord.k === 'attack') {
-        let m = null, md = 1.9; for (const f of foes) if (!f.k.proj && !f.k.b) { const d = s.gap(u, f); if (d < md) { md = d; m = f; } }
+        let m = null, md = 1.9; for (const f of s.nearby(u.x, u.z, 3)) if (isFoe(f) && !f.k.proj && !f.k.b) { const d = s.gap(u, f); if (d < md) { md = d; m = f; } }
         if (m) {
           const dx = u.x - m.x, dz = u.z - m.z, L2 = Math.hypot(dx, dz) || 1;
           u.kiteT = s.time + 0.55; u.kiteTg = u.ord.t; this.cmd({ k: 'm', u: [u.id], x: u.x + dx / L2 * 2.4, z: u.z + dz / L2 * 2.4 }); continue;
@@ -999,7 +1035,8 @@ class AI {
       // focus fire: switch to the weakest enemy in reach (heroes and casters are juicier)
       if ((L >= 2 || Math.random() < 0.35) && !(u.pick && u.ord.k === 'attack' && u.ord.t === u.pick)) {
         const reach = (u.k.range || 0.5) + (u.k.proj ? 2 : 1.5); let best = null, bs = 1e9;
-        for (const f of foes) {
+        for (const f of s.nearby(u.x, u.z, reach + 2)) {
+          if (!isFoe(f)) continue;
           const d = s.gap(u, f); if (d > reach) continue;
           const sc = s.targetScore(u, f, d);
           if (sc < bs) { bs = sc; best = f; }

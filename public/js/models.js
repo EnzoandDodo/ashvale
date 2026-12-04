@@ -647,8 +647,9 @@ addRanks(warden, 0, 1, '#7fe0ff'); addRanks(sage, 0, 1, '#ffe27a'); addRanks(rea
 
 export const MODELS = { worker, footman, archer, priest, warden, sage, gatherer, brute, spearman, mender, reaver, seer, ashwolf, spiritwolf, hexer, stonehide,
   hall, barracks, farm, tower, forge, lodge, warcamp, burrow, spire, bonecraft, mine };
-export const CAP = { worker: 200, footman: 160, archer: 160, priest: 120, gatherer: 200, brute: 160, spearman: 160, mender: 120, warden: 6, sage: 6, reaver: 6, seer: 6, hall: 24, barracks: 32, farm: 72, tower: 40, forge: 16,
-  lodge: 24, warcamp: 32, burrow: 72, spire: 40, bonecraft: 16, mine: 24, ashwolf: 40, hexer: 40, stonehide: 16, spiritwolf: 16 };
+// How many of each can be drawn at once (all players together). Only the part in use is sent to the GPU each frame.
+export const CAP = { worker: 800, footman: 600, archer: 600, priest: 400, gatherer: 800, brute: 600, spearman: 600, mender: 400, warden: 8, sage: 8, reaver: 8, seer: 8, hall: 24, barracks: 32, farm: 72, tower: 40, forge: 16,
+  lodge: 24, warcamp: 32, burrow: 72, spire: 40, bonecraft: 16, mine: 24, ashwolf: 60, hexer: 60, stonehide: 24, spiritwolf: 48 };
 // Which axis each animation turns about.
 export const AXIS = { legL: 'x', legR: 'x', armL: 'x', swing: 'x', jaw: 'x', head: 'y', tail: 'y', flag: 'y', spin: 'y', mill: 'z', wingL: 'z', wingR: 'z', bob: 't', sway: 'z', hammer: 'x', pump: 'x', cape: 'x' };
 
