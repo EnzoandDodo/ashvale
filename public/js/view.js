@@ -1,6 +1,6 @@
 // Three.js WebGPU renderer for Ashvale (falls back to WebGL 2 automatically).
 import * as THREE from 'three/webgpu';
-import { pass, time, positionWorld, positionLocal, positionGeometry, sin, mix, color, texture, uniform, float, vec2, vec3, vec4, screenUV, smoothstep, pow, step, normalView, positionViewDirection, dot, clamp } from 'three/tsl';
+import { pass, time, positionWorld, positionLocal, positionGeometry, sin, mix, color, texture, uniform, float, vec2, vec3, vec4, screenUV, smoothstep, pow, step, normalView, positionViewDirection, dot, clamp, attribute, fract, floor, normalGeometry, abs } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { KINDS, KI, TILES, TEAM_COLORS, footprint, heroMaxHp, BUFF, JOB, canRank, maxHpOf } from './data.js';
 import { FX, makeCloudTex } from './fx.js';
@@ -37,10 +37,31 @@ const AURA = { warden: [0.5, 0.9, 1.2], sage: [1.2, 1.0, 0.45], reaver: [1.2, 0.
 // Chimneys and smoke holes (model space) that puff smoke on finished buildings.
 const CHIMNEY = { forge: [0.48, 2.3, -0.5], barracks: [-1.0, 2.82, -0.6], lodge: [0.7, 3.52, -0.5], bonecraft: [-0.42, 2.1, -0.5], farm: [-0.65, 1.62, -0.6], burrow: [0.42, 1.56, -0.25],
   hall: [-0.8, 3.82, -0.75], tower: [0.38, 3.92, -0.38], warcamp: [-0.8, 2.67, -0.65], spire: [0.32, 3.98, 0.32] };
+// Surface drawing for building parts, in the manner of an old architectural plate:
+// 1 roof tiles / shingles, 2 lap siding and planks, 3 cut stone blocks, 4 brick.
+const ROOFG = new Set(['ridge', 'pyr', 'cone', 'cap', 'gable', 'gambrel', 'wedge', 'hip', 'mansard', 'bell']);
+const PAT_COL = { '#ebe1c8': 2, '#5e4128': 2, '#a7875f': 2, '#77603f': 2, '#a99f8f': 3, '#7e7668': 3, '#9c4a32': 4, '#b85a3c': 4 };
+function patOf(q) {
+  if (q.t) return { tile: 1, side: 2, stone: 3, brick: 4 }[q.t] || 0;
+  if ((q.c === 'team' || q.c === 'team2') && ROOFG.has(q.g)) return 1;
+  if (q.g === 'ico' || q.g === 'sph' || q.g === 'horn' || Math.min(...q.s) < 0.12) return 0;
+  return PAT_COL[q.c] || 0;
+}
 // Where the smith's hammer lands (model space), for sparks in time with the strike.
 const ANVIL = { forge: [0.5, 0.52, 1.0], bonecraft: [-0.05, 0.32, 0.98] };
 const lerpAng = (a, b, t) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return a + d * t; };
 
+// an extruded profile: pts are (z, y) corners; the prism runs along x from -.5 to .5
+function prism(pts) {
+  const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]); for (const [a, b] of pts.slice(1)) sh.lineTo(a, b); sh.lineTo(pts[0][0], pts[0][1]);
+  return new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false }).translate(0, 0, -.5).rotateY(PI / 2);
+}
+// a hipped roof: four slopes meeting at a short ridge along x
+function hipRoof() {
+  const v = (x, y, z) => [x, y, z], A = v(-.5, -.5, -.5), B = v(.5, -.5, -.5), C = v(.5, -.5, .5), D = v(-.5, -.5, .5), E = v(-.22, .5, 0), F = v(.22, .5, 0);
+  const tris = [[D, C, F], [D, F, E], [B, A, E], [B, E, F], [C, B, F], [A, D, E], [A, B, C], [A, C, D]];
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat(2), 3)); g.computeVertexNormals(); return g;
+}
 function geo(kind) {
   switch (kind) {
     case 'cone': return new THREE.ConeGeometry(.5, 1, 8).translate(0, 0, 0);
@@ -61,6 +82,15 @@ function geo(kind) {
       for (let i = 0; i < p.count; i++) { const t = p.getY(i) + .5; p.setZ(i, p.getZ(i) + .55 * t * t); }
       g.computeVertexNormals(); return g;
     }
+    // Roof shapes (unit box, base at y -.5; ridges run along x). Profiles are drawn in (z, y) and extruded along x.
+    case 'gable': return prism([[-.5, -.5], [.5, -.5], [0, .5]]);
+    case 'gambrel': return prism([[-.5, -.5], [.5, -.5], [.4, .05], [0, .5], [-.4, .05]]);
+    case 'wedge': return prism([[.5, -.5], [-.5, -.5], [.5, .5]]); // lean-to: high at the back, low at the front
+    case 'hip': return hipRoof();
+    // four-sided mansard: steep lower slopes, then a low cap
+    case 'mansard': return new THREE.LatheGeometry([[.707, -.5], [.6, .22], [.34, .42], [.001, .5]].map(([r, y]) => new THREE.Vector2(r, y)), 4).rotateY(PI / 4);
+    // bell / ogee roof for towers and cupolas: flared foot, swelling shoulder, pointed top
+    case 'bell': return new THREE.LatheGeometry([[.56, -.5], [.5, -.42], [.47, -.28], [.42, -.12], [.32, .05], [.2, .2], [.12, .32], [.07, .42], [.001, .5]].map(([r, y]) => new THREE.Vector2(r, y)), 10);
     default: return new THREE.BoxGeometry(1, 1, 1);
   }
 }
@@ -69,9 +99,9 @@ function geo(kind) {
 // shadeH (buildings): bake a hand-painted look into the vertex colours: darker, cooler feet fading up into
 // sunlit tops, brighter upward faces, darker undersides, and a small colour wobble from part to part.
 function mergeParts(list, shadeH) {
-  const pos = [], nor = [], col = [], c = new THREE.Color();
+  const pos = [], nor = [], col = [], pat = [], c = new THREE.Color();
   let pi = 0;
-  for (const [g0, B, hex] of list) {
+  for (const [g0, B, hex, pt] of list) {
     const g = (g0.index ? g0.toNonIndexed() : g0.clone()).applyMatrix4(B), p = g.attributes.position.array, n = g.attributes.normal.array;
     c.set(hex); for (let i = 0; i < p.length; i++) { pos.push(p[i]); nor.push(n[i]); }
     if (shadeH) {
@@ -82,10 +112,12 @@ function mergeParts(list, shadeH) {
         col.push(c.r * k * (0.94 + 0.06 * sm), c.g * k * (0.96 + 0.04 * sm), c.b * k);
       }
     } else for (let i = 0; i < p.length / 3; i++) col.push(c.r, c.g, c.b);
+    if (shadeH) for (let i = 0; i < p.length / 3; i++) pat.push(pt || 0);
     g.dispose();
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  if (shadeH) out.setAttribute('pat', new THREE.Float32BufferAttribute(pat, 1));
   out.computeBoundingSphere(); return out;
 }
 
@@ -123,7 +155,7 @@ export class View {
     const S = sun.shadow.camera; S.left = -28; S.right = 28; S.top = 28; S.bottom = -28; S.near = 1; S.far = 90;
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
     sc.add(sun, sun.target);
-    this.geos = Object.fromEntries(['box', 'cone', 'pyr', 'cyl', 'ico', 'ridge', 'sph', 'cap', 'arch', 'horn'].map(g => [g, geo(g)]));
+    this.geos = Object.fromEntries(['box', 'cone', 'pyr', 'cyl', 'ico', 'ridge', 'sph', 'cap', 'arch', 'horn', 'gable', 'gambrel', 'wedge', 'hip', 'mansard', 'bell'].map(g => [g, geo(g)]));
     // Fog of war: one small texture (a texel per tile) sampled by every world material.
     this.fogTex = this.makeFogTex(1, 1); this.fogTex.image.data.fill(255); this.fogTex.needsUpdate = true;
     this.fogSize = uniform(new THREE.Vector2(64, 64)); this.fogU = uniform(0);
@@ -148,6 +180,29 @@ export class View {
     const t = new THREE.DataTexture(new Uint8Array(w * h * 4), w, h, THREE.RGBAFormat);
     t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.colorSpace = THREE.NoColorSpace;
     return t;
+  }
+  // Hand-drawn surface lines for buildings (see patOf), worked out from the model-space position so they stay put.
+  patNode() {
+    // joints run across a face: along x on faces turned toward z, along z on faces turned toward x
+    const pt = attribute('pat', 'float'), p = positionGeometry, n = normalGeometry, xz = mix(p.x, p.z, step(abs(n.z), abs(n.x)));
+    const rnd2 = (a, b) => fract(sin(a.mul(12.9898).add(b.mul(78.233))).mul(43758.5453));
+    const band = (r, w) => smoothstep(0, w, r); // 0 on the line at the bottom of each course, 1 above it
+    const joint = (c, w) => smoothstep(0, w, c).mul(smoothstep(1, 1 - w, c));
+    // roof tiles: courses with a dark lip under each, staggered joints, each tile a little different
+    const tr = p.y.mul(7.5), trow = floor(tr), tc = xz.mul(4.2).add(trow.mul(0.5)), tf = fract(tr);
+    const tile = mix(float(0.55), float(1.04), band(tf, 0.2)).mul(mix(float(0.7), float(1), joint(fract(tc), 0.07))).mul(float(0.88).add(rnd2(trow, floor(tc)).mul(0.22)));
+    // lap siding / planks: thin shadow lines and a soft gradient down each board
+    const sr = fract(p.y.mul(9));
+    const side = mix(float(0.6), float(1.04), band(sr, 0.16)).mul(float(0.95).add(sr.mul(0.05)));
+    // cut stone: tall blocks, staggered, with mortar lines and some blocks darker than others
+    const kr = p.y.mul(4.4), krow = floor(kr), kc = xz.mul(2.3).add(krow.mul(0.5));
+    const stone = mix(float(0.62), float(1), band(fract(kr), 0.08)).mul(mix(float(0.65), float(1), joint(fract(kc), 0.05))).mul(float(0.86).add(rnd2(krow, floor(kc)).mul(0.24)));
+    // brick: small courses with pale mortar
+    const br = p.y.mul(11), brow = floor(br), bc = xz.mul(5.5).add(brow.mul(0.5));
+    const brick = mix(float(1.45), float(1), band(fract(br), 0.12).mul(joint(fract(bc), 0.06))).mul(float(0.9).add(rnd2(brow, floor(bc)).mul(0.18)));
+    const is = n => step(n - 0.5, pt).mul(step(pt, n + 0.5));
+    const f = float(1).add(is(1).mul(tile.sub(1))).add(is(2).mul(side.sub(1))).add(is(3).mul(stone.sub(1))).add(is(4).mul(brick.sub(1)));
+    return vec3(f, f, f);
   }
   mat(c, o = {}) {
     const m = new THREE.MeshStandardNodeMaterial({ roughness: o.rough ?? 0.75, metalness: o.metal ?? 0.05, flatShading: !!o.flat, vertexColors: !!o.vc, transparent: !!o.transparent, opacity: o.opacity ?? 1 });
@@ -495,7 +550,8 @@ export class View {
   // Merge a model's parts into a few instanced meshes: one per animation group and material, plus one per glowing part.
   makeKM(M, cap, isB) {
     const pv = pivots(M), groups = [], byKey = new Map();
-    const mv = this.vcMats ||= { plain: this.mat('#ffffff', { flat: true, vc: true, rim: 0.22 }), metal: this.mat('#ffffff', { flat: true, vc: true, metal: 0.5, rough: 0.42, rim: 0.22 }) };
+    const mv = this.vcMats ||= { plain: this.mat('#ffffff', { flat: true, vc: true, rim: 0.22 }), metal: this.mat('#ffffff', { flat: true, vc: true, metal: 0.5, rough: 0.42, rim: 0.22 }),
+      plainB: this.mat('#ffffff', { flat: true, vc: true, rim: 0.18, colorNode: this.patNode() }), metalB: this.mat('#ffffff', { flat: true, vc: true, metal: 0.5, rough: 0.42, rim: 0.18 }) };
     const gm = this.glowMats ||= new Map();
     let tip = null;
     for (const [qi, q] of M.parts.entries()) {
@@ -508,7 +564,7 @@ export class View {
     const meshes = groups.map(g => {
       const [q0, B0] = g.parts[0]; let geom, mat, B = new THREE.Matrix4();
       if (g.glow) { geom = mergeParts(g.parts.map(([q, Bq]) => [this.geos[q.g], Bq, '#ffffff'])); if (!gm.has(q0.c)) gm.set(q0.c, this.mat(q0.c, { flat: true, glow: 2.4 })); mat = gm.get(q0.c); }
-      else { geom = mergeParts(g.parts.map(([q, Bq]) => [this.geos[q.g], Bq, g.team ? (q.c === T2 ? '#8a8a8a' : '#ffffff') : q.c]), isB ? M.h : 0); mat = g.metal ? mv.metal : mv.plain; }
+      else { geom = mergeParts(g.parts.map(([q, Bq]) => [this.geos[q.g], Bq, g.team ? (q.c === T2 ? '#8a8a8a' : '#ffffff') : q.c, isB ? patOf(q) : 0]), isB ? M.h : 0); mat = isB ? (g.metal ? mv.metalB : mv.plainB) : g.metal ? mv.metal : mv.plain; }
       const mesh = new THREE.InstancedMesh(geom, mat, cap);
       mesh.castShadow = true; mesh.receiveShadow = isB; mesh.frustumCulled = false; mesh.count = 0; mesh.setColorAt(0, tmpC.set(1, 1, 1));
       this.scene.add(mesh);
