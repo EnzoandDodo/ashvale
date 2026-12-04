@@ -139,7 +139,18 @@ export class View {
   }
   async init(opts = {}) {
     Object.assign(this.opts, opts);
-    const r = this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: true, forceWebGL: !!opts.forceWebGL });
+    // Some browsers (in-car and older embedded Chromium) report WebGPU but fail to start it. Try it first on a scratch
+    // canvas, so the real canvas is still free to fall back to WebGL 2 if that fails.
+    let force = !!opts.forceWebGL;
+    if (!force) {
+      try {
+        const t = new THREE.WebGPURenderer({ canvas: document.createElement('canvas'), antialias: true });
+        await Promise.race([t.init(), new Promise((_, no) => setTimeout(() => no(new Error('WebGPU start timed out')), 8000))]);
+        t.dispose();
+      } catch (e) { console.warn('WebGPU could not start, using WebGL 2', e); force = true; }
+    }
+    this.fellBack = force && !opts.forceWebGL;
+    const r = this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: true, forceWebGL: force });
     await r.init();
     this.backend = r.backend && r.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.08;
