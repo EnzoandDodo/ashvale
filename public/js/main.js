@@ -1797,23 +1797,67 @@ function loop(t) {
   try { if (ED) ED.frame(dt); else if (G) G.frame(dt); view.frame(dt); } catch (e) { console.error(e); }
   requestAnimationFrame(loop);
 }
+// When the graphics chip crashes (the 3D view turns black, as on some in-car browsers after a few minutes), a
+// single-player game is saved, the page reloads with lighter graphics, and the same game carries on.
+let lostOnce = false;
+function gpuLost() {
+  if (lostOnce) return; lostOnce = true; console.warn('graphics context lost');
+  store.set('gpuLost', true);
+  let saved = false;
+  if (G && G.mode === 'local' && G.sim && !G.overShown) {
+    try {
+      sessionStorage.setItem('ashvale.resume', JSON.stringify({ at: Date.now(), map: encodeMap(G.map), rules: G.map.rules || null, slots: G.slots, mySlot: G.mySlot, fog: G.fog,
+        diff: G.diff, speed: G.speed, snap: G.sim.snapshot(), cam: [view.cam.x, view.cam.z, view.cam.d] }));
+      saved = true;
+    } catch (e) { console.warn(e); }
+  }
+  if (saved || ((!G || G.mode === 'attract') && !ED && !server && !conn)) {
+    $('#boot') || document.body.append(h('div', { id: 'boot', text: tl('The graphics chip stopped responding. Restarting with lighter graphics…') }));
+    setTimeout(() => location.reload(), 400);
+  } else toast(tl('The graphics chip stopped responding. Reload the page to continue with lighter graphics.'));
+}
+function resumeAfterCrash() {
+  let R = null; try { R = JSON.parse(sessionStorage.getItem('ashvale.resume') || 'null'); sessionStorage.removeItem('ashvale.resume'); } catch { R = null; }
+  if (!R || Date.now() - R.at > 10 * 60 * 1000) return false;
+  try {
+    const map = decodeMap(R.map); if (!map) return false;
+    if (R.rules) map.rules = R.rules;
+    startGame('local', map, R.slots, R.mySlot, R.fog, false, { diff: R.diff });
+    const g = G; g.sim = Sim.fromSnapshot(g.map, g.slots, R.snap);
+    g.t0 = performance.now(); g.steps = 0; g.vt = 0; g.lastT = performance.now(); g.speed = R.speed || 1; view.snapInt = 0.05 / g.speed; showSpeed(g);
+    const s = g.sim.snapshot(); view.apply(s, { silent: true }); g.onSnap(s); g.sendAuto();
+    if (R.cam) { view.cam.x = view.cam.tx = R.cam[0]; view.cam.z = view.cam.tz = R.cam[1]; view.cam.d = view.cam.td = R.cam[2]; }
+    toast(tl('The graphics chip crashed: the game continues with lighter graphics (shadows and glow off, lower resolution).'));
+    return true;
+  } catch (e) { console.error(e); return false; }
+}
 async function boot() {
   // safe mode (?safe=1): no shadows or bloom, for weak or unusual GPUs
   const safe = /[?&]safe=1/.test(location.search);
+  // the graphics chip crashed last time: start lighter (shadows and bloom off, lower resolution; all can be turned back on in settings)
+  if (store.get('gpuLost', false)) {
+    settings.shadows = false; settings.bloom = false; settings.scale = (settings.scale || 1) > 0.75 ? 0.75 : 0.5;
+    store.set('settings', settings); store.set('gpuLost', false);
+  }
+  view.onGpuLost = gpuLost;
   try { await view.init({ shadows: settings.shadows && !safe, bloom: settings.bloom && !safe, scale: safe ? Math.min(1, settings.scale || 1) : settings.scale, forceWebGL: forceWebGL() }); }
   catch (e) {
     console.error(e);
     // recover on its own: reload once in WebGL 2, then once more in safe mode, before giving up
     const add = q => location.replace(location.pathname + (location.search ? location.search + '&' : '?') + q + location.hash);
-    if (!forceWebGL()) { add('gl=1'); return; }
-    if (!safe) { add('safe=1'); return; }
+    if (e && e.code !== 'nogl') {
+      if (!forceWebGL()) { add('gl=1'); return; }
+      if (!safe) { add('safe=1'); return; }
+    }
     // say what failed, so a report from an unusual browser (cars, TVs, consoles) can be traced
-    const bt = $('#boot'); bt.textContent = view.renderer && view.backend ? tl('The game could not start.') : tl('This browser cannot start WebGPU or WebGL 2. Try a recent Chrome, Edge or Safari.');
+    const bt = $('#boot'); bt.textContent = e && e.code === 'nogl' ? tl('This browser has 3D graphics (WebGL) switched off right now. This usually happens after the graphics chip crashed: close the browser completely and open it again (in a car, restart the touchscreen), then reload.')
+      : view.renderer && view.backend ? tl('The game could not start.') : tl('This browser cannot start WebGPU or WebGL 2. Try a recent Chrome, Edge or Safari.');
     const d = document.createElement('div'); d.style.cssText = 'font-size:12px;opacity:.7;margin-top:10px;word-break:break-word';
     d.textContent = String(e && (e.message || e)).slice(0, 300) + ' — ' + navigator.userAgent; bt.append(d); return;
   }
   $('#gpu').textContent = gpuText();
-  startAttract(); showScreen('title'); renderNet(); renderWho(); checkVersion();
+  if (!resumeAfterCrash()) { startAttract(); showScreen('title'); }
+  renderNet(); renderWho(); checkVersion();
   applySound();
   $('#boot').remove();
   requestAnimationFrame(loop);
