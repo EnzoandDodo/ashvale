@@ -1,10 +1,10 @@
 // Three.js WebGPU renderer for Ashvale (falls back to WebGL 2 automatically).
 import * as THREE from 'three/webgpu';
-import { pass, time, positionWorld, positionLocal, positionGeometry, sin, mix, color, texture, uniform, float, vec2, vec3, vec4, screenUV, smoothstep, pow, step } from 'three/tsl';
+import { pass, time, positionWorld, positionLocal, positionGeometry, sin, mix, color, texture, uniform, float, vec2, vec3, vec4, screenUV, smoothstep, pow, step, normalView, positionViewDirection, dot, clamp } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { KINDS, KI, TILES, TEAM_COLORS, footprint, heroMaxHp, BUFF, JOB, canRank, maxHpOf } from './data.js';
 import { FX, makeCloudTex } from './fx.js';
-import { MODELS, CAP, CRITTERS, METAL, AXIS, T, pivots, SCAFFOLD, RUBBLE } from './models.js';
+import { MODELS, CAP, CRITTERS, METAL, AXIS, T, T2, pivots, SCAFFOLD, RUBBLE } from './models.js';
 const CREEP = 5, NEUTRAL = 4;
 const hitName = k => k.b ? 'hitBuilding' : (k.armor >= 2 || k.hero || k.id === 'stonehide') ? 'hitMetal' : 'hitFlesh';
 const shotName = k => k.role === 'tower' ? 'tower' : k.id === 'spearman' ? 'throw' : (k.id === 'hexer' || k.id === 'sage' || k.id === 'seer' || k.id === 'priest' || k.id === 'mender') ? 'magic' : 'bow';
@@ -35,8 +35,10 @@ const TRAIL = { warden: [1.2, 1.5, 2.1], reaver: [2.2, 0.8, 0.35] };
 const growOf = (k, ex) => k.hero ? 1 + ((ex || 1) - 1) * 0.021 : canRank(k) ? 1 + ((ex || 1) - 1) * 0.075 : 1;
 const AURA = { warden: [0.5, 0.9, 1.2], sage: [1.2, 1.0, 0.45], reaver: [1.2, 0.35, 0.15], seer: [0.45, 1.2, 0.35] };
 // Chimneys and smoke holes (model space) that puff smoke on finished buildings.
-const CHIMNEY = { forge: [0.5, 2.3, -0.45], barracks: [-1.0, 2.66, -0.5], lodge: [0.7, 3.32, -0.5], bonecraft: [-0.4, 2.02, -0.45], farm: [-0.62, 1.52, -0.55], burrow: [0.4, 1.45, -0.2],
-  hall: [-0.75, 3.16, -0.55], tower: [0.45, 4.34, -0.35], warcamp: [-0.8, 2.43, -0.6], spire: [0.3, 3.85, 0.3] };
+const CHIMNEY = { forge: [0.48, 2.3, -0.5], barracks: [-1.0, 2.82, -0.6], lodge: [0.7, 3.52, -0.5], bonecraft: [-0.42, 2.1, -0.5], farm: [-0.65, 1.62, -0.6], burrow: [0.42, 1.56, -0.25],
+  hall: [-0.8, 3.82, -0.75], tower: [0.38, 3.92, -0.38], warcamp: [-0.8, 2.67, -0.65], spire: [0.32, 3.98, 0.32] };
+// Where the smith's hammer lands (model space), for sparks in time with the strike.
+const ANVIL = { forge: [0.5, 0.52, 1.0], bonecraft: [-0.05, 0.32, 0.98] };
 const lerpAng = (a, b, t) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return a + d * t; };
 
 function geo(kind) {
@@ -48,17 +50,38 @@ function geo(kind) {
     case 'ridge': return new THREE.BoxGeometry(1, .7071, .7071).rotateX(PI / 4);
     case 'sph': return new THREE.IcosahedronGeometry(.5, 1);
     case 'cap': return new THREE.SphereGeometry(.5, 9, 4, 0, PI * 2, 0, PI / 2).scale(1, 2, 1).translate(0, -.5, 0);
+    // a round-topped arch (doorways, windows): flat bottom at -.5, half-round top reaching +.5, depth along z
+    case 'arch': {
+      const sh = new THREE.Shape(); sh.moveTo(-.5, -.5); sh.lineTo(.5, -.5); sh.lineTo(.5, 0); sh.absarc(0, 0, .5, 0, PI, false); sh.lineTo(-.5, -.5);
+      return new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -.5);
+    }
+    // a curved tusk or horn: a cone bending toward +z as it rises
+    case 'horn': {
+      const g = new THREE.ConeGeometry(.5, 1, 7, 5), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const t = p.getY(i) + .5; p.setZ(i, p.getZ(i) + .55 * t * t); }
+      g.computeVertexNormals(); return g;
+    }
     default: return new THREE.BoxGeometry(1, 1, 1);
   }
 }
 
 // Bake a list of [geometry, matrix, colour] into one geometry with vertex colours.
-function mergeParts(list) {
+// shadeH (buildings): bake a hand-painted look into the vertex colours: darker, cooler feet fading up into
+// sunlit tops, brighter upward faces, darker undersides, and a small colour wobble from part to part.
+function mergeParts(list, shadeH) {
   const pos = [], nor = [], col = [], c = new THREE.Color();
+  let pi = 0;
   for (const [g0, B, hex] of list) {
     const g = (g0.index ? g0.toNonIndexed() : g0.clone()).applyMatrix4(B), p = g.attributes.position.array, n = g.attributes.normal.array;
     c.set(hex); for (let i = 0; i < p.length; i++) { pos.push(p[i]); nor.push(n[i]); }
-    for (let i = 0; i < p.length / 3; i++) col.push(c.r, c.g, c.b);
+    if (shadeH) {
+      const wob = 0.94 + 0.12 * ((Math.sin(++pi * 12.9898) * 43758.5453) % 1 + 1) % 1, foot = Math.min(1.3, shadeH * 0.4);
+      for (let i = 0; i < p.length / 3; i++) {
+        const y = p[i * 3 + 1], ny = n[i * 3 + 1], t = Math.max(0, Math.min(1, y / foot)), sm = t * t * (3 - 2 * t);
+        const k = wob * (0.58 + 0.42 * sm + 0.1 * Math.max(0, y / shadeH - 0.5)) * (ny > 0.55 ? 1.12 : ny < -0.5 ? 0.66 : 1);
+        col.push(c.r * k * (0.94 + 0.06 * sm), c.g * k * (0.96 + 0.04 * sm), c.b * k);
+      }
+    } else for (let i = 0; i < p.length / 3; i++) col.push(c.r, c.g, c.b);
     g.dispose();
   }
   const out = new THREE.BufferGeometry();
@@ -85,19 +108,22 @@ export class View {
     const r = this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: true, forceWebGL: !!opts.forceWebGL });
     await r.init();
     this.backend = r.backend && r.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.08;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     const sc = this.scene = new THREE.Scene();
     sc.background = new THREE.Color('#2b3636');
     sc.fog = new THREE.Fog('#2b3636', 40, 90);
     this.camera = new THREE.PerspectiveCamera(38, 1, 0.5, 220);
-    sc.add(new THREE.HemisphereLight('#cfe0ff', '#4a3b28', 1.05));
-    const sun = this.sun = new THREE.DirectionalLight('#ffe9c4', 2.6);
+    // Painterly lighting: a cool sky and warm bounce, a golden key sun from the front left,
+    // and a cool rim light from behind that outlines roofs, walls and figures.
+    sc.add(new THREE.HemisphereLight('#c4d8ff', '#56402a', 1.0));
+    const rim = this.rimL = new THREE.DirectionalLight('#9cc0ff', 0.85); sc.add(rim, rim.target);
+    const sun = this.sun = new THREE.DirectionalLight('#ffe2b4', 2.75);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     const S = sun.shadow.camera; S.left = -28; S.right = 28; S.top = 28; S.bottom = -28; S.near = 1; S.far = 90;
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
     sc.add(sun, sun.target);
-    this.geos = Object.fromEntries(['box', 'cone', 'pyr', 'cyl', 'ico', 'ridge', 'sph', 'cap'].map(g => [g, geo(g)]));
+    this.geos = Object.fromEntries(['box', 'cone', 'pyr', 'cyl', 'ico', 'ridge', 'sph', 'cap', 'arch', 'horn'].map(g => [g, geo(g)]));
     // Fog of war: one small texture (a texel per tile) sampled by every world material.
     this.fogTex = this.makeFogTex(1, 1); this.fogTex.image.data.fill(255); this.fogTex.needsUpdate = true;
     this.fogSize = uniform(new THREE.Vector2(64, 64)); this.fogU = uniform(0);
@@ -127,6 +153,8 @@ export class View {
     const m = new THREE.MeshStandardNodeMaterial({ roughness: o.rough ?? 0.75, metalness: o.metal ?? 0.05, flatShading: !!o.flat, vertexColors: !!o.vc, transparent: !!o.transparent, opacity: o.opacity ?? 1 });
     m.colorNode = (o.colorNode || color(c)).mul(o.noCloud ? this.fogF : this.envF);
     if (o.glow) m.emissiveNode = color(c).mul(o.glow).mul(this.fogF);
+    // a soft warm rim where surfaces turn away from the camera, so chunky models read clearly against the ground
+    else if (o.rim) m.emissiveNode = color('#ffd9a8').mul(pow(float(1).sub(clamp(dot(normalView, positionViewDirection), 0, 1)), 3).mul(o.rim)).mul(this.fogF);
     return m;
   }
   setFog(on, mySlot, teams) {
@@ -467,12 +495,12 @@ export class View {
   // Merge a model's parts into a few instanced meshes: one per animation group and material, plus one per glowing part.
   makeKM(M, cap, isB) {
     const pv = pivots(M), groups = [], byKey = new Map();
-    const mv = this.vcMats ||= { plain: this.mat('#ffffff', { flat: true, vc: true }), metal: this.mat('#ffffff', { flat: true, vc: true, metal: 0.5, rough: 0.42 }) };
+    const mv = this.vcMats ||= { plain: this.mat('#ffffff', { flat: true, vc: true, rim: 0.22 }), metal: this.mat('#ffffff', { flat: true, vc: true, metal: 0.5, rough: 0.42, rim: 0.22 }) };
     const gm = this.glowMats ||= new Map();
     let tip = null;
     for (const [qi, q] of M.parts.entries()) {
       const B = new THREE.Matrix4().compose(new THREE.Vector3(...q.p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(q.r || [0, 0, 0]))), new THREE.Vector3(...q.s));
-      const team = q.c === T, metal = !team && METAL.has(q.c), key = q.glow ? `g|${q.c}|${q.a}|${q.j}|${q.v}` : `${q.a}|${q.j}|${q.v}|${team}|${metal}`;
+      const team = q.c === T || q.c === T2, metal = !team && METAL.has(q.c), key = q.glow ? `g|${q.c}|${q.a}|${q.j}|${q.v}` : `${q.a}|${q.j}|${q.v}|${team}|${metal}`;
       if (q.a === 'swing' && !q.glow) tip = q;
       let g = byKey.get(key); if (!g) { g = { a: q.a, j: q.j, v: q.v, team, metal, glow: q.glow, parts: [] }; byKey.set(key, g); groups.push(g); }
       g.parts.push([q, B]);
@@ -480,7 +508,7 @@ export class View {
     const meshes = groups.map(g => {
       const [q0, B0] = g.parts[0]; let geom, mat, B = new THREE.Matrix4();
       if (g.glow) { geom = mergeParts(g.parts.map(([q, Bq]) => [this.geos[q.g], Bq, '#ffffff'])); if (!gm.has(q0.c)) gm.set(q0.c, this.mat(q0.c, { flat: true, glow: 2.4 })); mat = gm.get(q0.c); }
-      else { geom = mergeParts(g.parts.map(([q, Bq]) => [this.geos[q.g], Bq, g.team ? '#ffffff' : q.c])); mat = g.metal ? mv.metal : mv.plain; }
+      else { geom = mergeParts(g.parts.map(([q, Bq]) => [this.geos[q.g], Bq, g.team ? (q.c === T2 ? '#8a8a8a' : '#ffffff') : q.c]), isB ? M.h : 0); mat = g.metal ? mv.metal : mv.plain; }
       const mesh = new THREE.InstancedMesh(geom, mat, cap);
       mesh.castShadow = true; mesh.receiveShadow = isB; mesh.frustumCulled = false; mesh.count = 0; mesh.setColorAt(0, tmpC.set(1, 1, 1));
       this.scene.add(mesh);
@@ -751,6 +779,7 @@ export class View {
     this.camera.position.set(c.x, Math.sin(c.pitch) * c.d, lookZ + Math.cos(c.pitch) * c.d);
     this.camera.lookAt(c.x, 0, lookZ);
     this.sun.position.set(c.x - 14, 30, lookZ + 12); this.sun.target.position.set(c.x, 0, lookZ);
+    this.rimL.position.set(c.x + 12, 16, lookZ - 30); this.rimL.target.position.set(c.x, 0, lookZ);
     this.scene.fog.near = c.d + 12; this.scene.fog.far = c.d + 70;
   }
 
@@ -895,7 +924,15 @@ export class View {
       const pu = 0.75 + 0.25 * Math.sin(now * 4 + e.id), dz = e.rz + k.size * 0.55;
       fx.pools.add(e.rx, y + 0.05, dz, 1.6, 0.42 * pu, 0.3 * pu, 0.1 * pu);
       if (k.research) {
-        if (Math.random() < 1.6 * dt) { this.sound('anvil', e.rx, e.rz, 0.7); fx.spark(e.rx + 0.3, y + 0.9, dz - 0.2, 14, [3, 1.6, 0.4], 2.6, 0.09, { life: 0.45, w: 1, g: 7 }); fx.flash(e.rx + 0.3, y + 1, dz, [1, 0.6, 0.25], 2.2, 0.15, 4, 0, 0.35); }
+        // sparks fly exactly when the smith's hammer lands (same beat as the hammer animation)
+        const ph = (now * 1.6 + e.id * 0.37) % 1, hit = ANVIL[k.id];
+        if (hit && e.hamPh != null && ph < e.hamPh) {
+          const hx = e.rx + hit[0] * s, hy = y + hit[1] * s, hz = e.rz + hit[2] * s, bone = k.id === 'bonecraft';
+          this.sound('anvil', e.rx, e.rz, 0.7);
+          fx.spark(hx, hy, hz, 16, bone ? [1.2, 3, 0.6] : [3, 1.6, 0.4], 2.8, 0.09, { life: 0.45, w: 1, g: 7 });
+          fx.flash(hx, hy + 0.1, hz, bone ? [0.5, 1, 0.3] : [1, 0.6, 0.25], 2.4, 0.15, 4, 0, 0.35);
+        }
+        e.hamPh = ph;
       } else if (Math.random() < 1.2 * dt) fx.add({ x: e.rx + rnd(-0.6, 0.6), y: y + M.h * s * 0.9, z: e.rz + rnd(-0.6, 0.6), vx: 0, vy: 0.6, vz: 0, life: 1, s0: 0.12, s1: 0.03, c: [2.2, 1.9, 1], w: 1, g: 0, drag: 0, fade: 'in' });
     }
     const hpR = e.hp / k.hp;
@@ -960,6 +997,14 @@ export class View {
     } else fx.add({ x: e.rx + fxd * 0.45, y: y + 1, z: e.rz + fzd * 0.45, vx: 0, vy: 0, vz: 0, life: 0.12, s0: 0.35, s1: 0.1, c: [1.4, 1.25, 0.9], w: 1, g: 0, drag: 0 });
   }
   // Under construction: dust at the base, sparks where the frame is rising, warm work light.
+  // Construction finished: the scaffolding falls away in a ring of dust, golden motes rise and a warm flash lights the site.
+  doneFx(e, k, M, y, s) {
+    const fx = this.fx, r = k.size * 0.62; e.doneT = this.clock;
+    for (let i = 0; i < 22; i++) { const a = i / 22 * PI * 2; fx.puff(e.rx + Math.cos(a) * r, y + 0.15, e.rz + Math.sin(a) * r, 1, [0.66, 0.56, 0.42], 0.34, 0.3, 0.9, 2.2, 0.12, 0.5); }
+    for (let i = 0; i < 26; i++) fx.add({ x: e.rx + rnd(-r, r), y: y + rnd(0.2, M.h * s * 0.8), z: e.rz + rnd(-r, r), vx: rnd(-.3, .3), vy: rnd(1, 2.4), vz: rnd(-.3, .3), life: rnd(0.7, 1.3), s0: 0.1, s1: 0.02, c: [2.6, 2.0, 0.8], w: 1, g: 0, drag: 0.6 });
+    this.debris(e.rx, y + M.h * s * 0.5, e.rz, 8, [0.55, 0.4, 0.24], 2.2, 0.06);
+    fx.flash(e.rx, y + M.h * s * 0.6, e.rz, [1, 0.8, 0.45], 3, 0.3, 7, 0, 0.5);
+  }
   // A building slips into a worse damage stage: chunks break off, dust bursts out, something cracks.
   crackFx(e, k, M, y, s, tier) {
     const fx = this.fx, top = y + M.h * s * 0.7, n = 6 + tier * 5;
@@ -1080,6 +1125,11 @@ export class View {
       an.flag = (Math.sin(now * 3.2 + e.id) * 0.32 + Math.sin(now * 7.7 + e.id * 2) * 0.1) * (bhr < 0.25 ? 0.3 : 1);
       an.mill = k.b && e.st !== 'c' && bhr >= 0.5 ? now * (e.st === 't' ? 2.4 : 1.2) + e.id : (e.millA || 0);
       if (k.b && bhr >= 0.5) e.millA = an.mill; an.spin = now * 1.6 + e.id;
+      // hanging banners sway in the breeze; at work the smith's hammer falls in sharp strikes and bellows / drums pump
+      const busy = k.b && e.st === 't';
+      an.sway = (Math.sin(now * 1.9 + e.id * 1.3) * 0.09 + Math.sin(now * 4.3 + e.id) * 0.03) * (bhr < 0.25 ? 0.4 : 1);
+      { const ph = (now * 1.6 + e.id * 0.37) % 1; an.hammer = busy ? (ph < 0.72 ? -1.0 * (ph / 0.72) ** 1.5 : -1.0 * (1 - (ph - 0.72) / 0.28) ** 3) : -0.15; }
+      an.pump = busy ? -Math.abs(Math.sin(now * 5.2 + e.id)) * 0.5 : 0;
       an.carry = k.worker ? (e.ex === 1 ? 'G' : e.ex === 2 ? 'L' : null) : null;
       an.rank = k.hero ? 1 + Math.floor((e.ex || 1) / 5) : canRank(k) ? e.ex || 1 : 1;
       // bigger with every hero level (level 20 is about 40% larger) and every veteran rank (rank 5 about 30% larger)
@@ -1116,7 +1166,9 @@ export class View {
         const hr = e.hp / k.hp, sh = (e.flash || 0) * 0.07 + (hr < 0.25 && !cons ? 0.025 : 0);
         if (sh) { jx = (Math.random() - 0.5) * sh; jz = (Math.random() - 0.5) * sh; }
       } else if (lunge) { jx = Math.sin(e.rf) * lunge; jz = Math.cos(e.rf) * lunge; }
-      tmpM.compose(tmpV.set(e.rx + jx, y + bob - rise * M.h * s * 0.92, e.rz + jz), tmpQ, tmpS.set(s, s * (1 + breathe), s));
+      // a finished building settles with a springy bounce
+      let pop = 0; if (e.doneT != null) { const a = now - e.doneT; if (a < 0.9) pop = Math.sin(a * 17) * Math.exp(-a * 5.5) * 0.09; else e.doneT = null; }
+      tmpM.compose(tmpV.set(e.rx + jx, y + bob - rise * M.h * s * 0.92, e.rz + jz), tmpQ, tmpS.set(s * (1 - pop * 0.5), s * (1 + breathe + pop), s * (1 - pop * 0.5)));
       // damaged buildings char darker; badly hurt units pulse red
       const char = k.b && !k.neutral && !cons ? 0.55 + 0.45 * Math.min(1, e.hp / k.hp / 0.7) : 1;
       const fl = 1 + e.flash * 1.6, dim = (cons ? 0.55 : 1) * char;
@@ -1124,6 +1176,7 @@ export class View {
       const cx2 = this.pctx; cx2.e = e; cx2.k = k; cx2.near = near; cx2.cons = cons; cx2.now = now;
       this.pose(km, i, tmpM, an, tcols[e.o] || tcols[4], fl * dim, cx2);
       if (near && !cons) this.entFx(e, k, M, y, s, now);
+      if (k.b) { if (e.wasCons && !cons && (e.vis || !this.fogOn)) this.doneFx(e, k, M, y, s); e.wasCons = cons; }
       if (near && cons) this.consFx(e, k, M, y, s, grow, now);
       if ((this.sel.has(e.id) || this.hover === e.id) && (e.vis || !this.fogOn)) selList.push(e);
       if (k.u && urN < 600 && (e.vis || !this.fogOn) && (this.sel.has(e.id) || this.hover === e.id)) {
