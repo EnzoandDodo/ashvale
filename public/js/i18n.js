@@ -24,7 +24,7 @@ const ZH = {
   'Ashvale': '灰谷', 'Ashvale RTS': '灰谷 · 即時戰略', 'Raising the banners…': '正在升起旗幟…',
   'Real-time strategy for 1–4 players. Gather gold and lumber, raise an army, lead your hero.': '1–4 人即時戰略遊戲。採集黃金與木材，組建軍隊，率領你的英雄。',
   'Rendering with WebGPU': '使用 WebGPU 繪製', 'WebGPU unavailable here, using WebGL 2': '此處無法使用 WebGPU，改用 WebGL 2',
-  'This browser cannot start WebGPU or WebGL 2. Try a recent Chrome, Edge or Safari.': '此瀏覽器無法啟動 WebGPU 或 WebGL 2，請改用新版 Chrome、Edge 或 Safari。',
+  'This browser cannot start WebGPU or WebGL 2. Try a recent Chrome, Edge or Safari.': '此瀏覽器無法啟動 WebGPU 或 WebGL 2，請改用新版 Chrome、Edge 或 Safari。', 'The game could not start.': '遊戲無法啟動。',
   'Host online game': '建立線上對戰', 'Join': '加入', 'Room code': '房間代碼', 'Play vs computer': '與電腦對戰', 'Map editor': '地圖編輯器',
   'Settings': '設定', 'How to play': '遊戲說明', 'Ladder': '天梯排名', 'Language': '語言',
   'Sign in with Google': '使用 Google 帳號登入', 'Sign out': '登出', 'Sign-in failed': '登入失敗',

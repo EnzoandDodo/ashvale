@@ -1798,8 +1798,20 @@ function loop(t) {
   requestAnimationFrame(loop);
 }
 async function boot() {
-  try { await view.init({ shadows: settings.shadows, bloom: settings.bloom, scale: settings.scale, forceWebGL: forceWebGL() }); }
-  catch (e) { console.error(e); $('#boot').textContent = tl('This browser cannot start WebGPU or WebGL 2. Try a recent Chrome, Edge or Safari.'); return; }
+  // safe mode (?safe=1): no shadows or bloom, for weak or unusual GPUs
+  const safe = /[?&]safe=1/.test(location.search);
+  try { await view.init({ shadows: settings.shadows && !safe, bloom: settings.bloom && !safe, scale: safe ? Math.min(1, settings.scale || 1) : settings.scale, forceWebGL: forceWebGL() }); }
+  catch (e) {
+    console.error(e);
+    // recover on its own: reload once in WebGL 2, then once more in safe mode, before giving up
+    const add = q => location.replace(location.pathname + (location.search ? location.search + '&' : '?') + q + location.hash);
+    if (!forceWebGL()) { add('gl=1'); return; }
+    if (!safe) { add('safe=1'); return; }
+    // say what failed, so a report from an unusual browser (cars, TVs, consoles) can be traced
+    const bt = $('#boot'); bt.textContent = view.renderer && view.backend ? tl('The game could not start.') : tl('This browser cannot start WebGPU or WebGL 2. Try a recent Chrome, Edge or Safari.');
+    const d = document.createElement('div'); d.style.cssText = 'font-size:12px;opacity:.7;margin-top:10px;word-break:break-word';
+    d.textContent = String(e && (e.message || e)).slice(0, 300) + ' — ' + navigator.userAgent; bt.append(d); return;
+  }
   $('#gpu').textContent = gpuText();
   startAttract(); showScreen('title'); renderNet(); renderWho(); checkVersion();
   applySound();
