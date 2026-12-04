@@ -25,7 +25,7 @@ const STEEL = '#a7afba', DSTEEL = '#5f6772', BLADE = '#e4e9f0', GOLD = '#dcae3c'
   LEATH = '#6b4a2e', DLEATH = '#4a3220', BOOT = '#3b2a1c', CLOTH = '#ece5d4', WOOD = '#7a5531', DWOOD = '#4e3420',
   STONE = '#a99f8f', DSTONE = '#7e7668', PLASTER = '#ebe1c8', TIMBER = '#5a3c22', SLATE = '#3d434c',
   OSKIN = '#6f9b3f', OSKIN2 = '#5b8433', BONE = '#efe3c2', IRON = '#55575e', HIDE = '#a7875f', DHIDE = '#77603f',
-  OWOOD = '#664427', BRICK = '#9c4a32', HAIR = '#1c1612', FIRE = '#ff7a2a', LAMP = '#ffcf7a', GREEN = '#7dff5a';
+  OWOOD = '#664427', BRICK = '#9c4a32', SLATE2 = '#5b6b80', TERRA = '#b4573a', BARK = '#6e4c33', THATCH = '#8a6a44', HAIR = '#1c1612', FIRE = '#ff7a2a', LAMP = '#ffcf7a', GREEN = '#7dff5a';
 export const METAL = new Set([STEEL, DSTEEL, BLADE, GOLD, IRON, '#c0c4c8', '#b9bec6', '#9aa0a8']);
 
 const worker = { h: 1.2, parts: [
@@ -282,9 +282,9 @@ const win = (x, y, z, w = .24, h = .28, ry = 0) => [P('arch', [w + .1, h + .1, .
 //   gable (two slopes, triangular ends with a plastered gable face and trim boards), gambrel (curb roof),
 //   hip (four slopes and a short ridge), wedge (lean-to). Eaves sit at y, the peak at y + h/2; the ridge runs
 //   along x when ry = 0. Dark eave boards, a ridge beam and optional gold finials finish it.
-const roof = (x, y, z, w, h, d, ry = 0, fin = GOLD, kind = 'gable', face = PLASTER) => {
+const roof = (x, y, z, w, h, d, ry = 0, fin = GOLD, kind = 'gable', face = PLASTER, col = TERRA) => {
   const ca = Math.cos(ry), sa = Math.sin(ry), at = (dx, dz, yy) => [x + dx * ca + dz * sa, yy, z - dx * sa + dz * ca];
-  const out = [P(kind, [w, h / 2, d], at(0, 0, y + h / 4), T, { r: [0, ry, 0] })];
+  const out = [P(kind, [w, h / 2, d], at(0, 0, y + h / 4), col, { r: [0, ry, 0], t: 'tile' })];
   const ang = Math.atan2(h / 2, d / 2), len = Math.hypot(h / 2, d / 2);
   if (ry) { /* a turned roof (dormers) keeps only its tiles and ridge */ } else if (kind !== 'wedge') for (const sd of [1, -1]) out.push(P('box', [w + .06, .07, .09], at(0, sd * (d / 2 + .02), y - .01), DWOOD, { r: [0, ry, 0] }));
   else out.push(P('box', [w + .06, .07, .09], at(0, d / 2 + .02, y - .01), DWOOD, { r: [0, ry, 0] }));
@@ -295,18 +295,20 @@ const roof = (x, y, z, w, h, d, ry = 0, fin = GOLD, kind = 'gable', face = PLAST
       if (!ry) for (const sd of [1, -1]) out.push(P('box', [.1, .07, len], [x + e * (w / 2 + .01), y + h / 4 + .02, z + sd * d / 4], DWOOD, { r: [sd * ang, 0, 0] }));
     }
   }
-  if (kind !== 'hip' && kind !== 'wedge') out.push(P('box', [w + .1, .1, .13], at(0, 0, y + h / 2), DWOOD, { r: [0, ry, 0] }));
-  if (kind === 'hip') out.push(P('box', [w * .44 + .1, .1, .13], at(0, 0, y + h / 2), DWOOD, { r: [0, ry, 0] }));
+  // the ridge cap carries the team colour
+  if (kind !== 'hip' && kind !== 'wedge') out.push(P('box', [w + .1, .13, .17], at(0, 0, y + h / 2), T, { r: [0, ry, 0] }));
+  if (kind === 'hip') out.push(P('box', [w * .44 + .1, .13, .17], at(0, 0, y + h / 2), T, { r: [0, ry, 0] }));
+  if (kind === 'wedge') out.push(P('box', [w + .1, .1, .14], at(0, -d / 2, y + h / 2), T, { r: [0, ry, 0] }));
   if (fin) for (const e of [1, -1]) out.push(P('cone', [.12, .34, .12], at(e * (kind === 'hip' ? w * .22 : w / 2), 0, y + h / 2 + .16), fin));
   return out;
 };
 // a gabled dormer window sitting on a roof slope (faces +z)
-const dormer = (x, y, z, w = .7) => [P('box', [w, w * .85, w], [x, y, z], PLASTER), ...roof(x, y + w * .42, z, w + .12, w * 1.0, w + .3, PI / 2, null),
+const dormer = (x, y, z, w = .7, col = SLATE2) => [P('box', [w, w * .85, w], [x, y, z], PLASTER), ...roof(x, y + w * .42, z, w + .12, w * 1.0, w + .3, PI / 2, null, 'gable', PLASTER, col),
   ...win(x, y - .02, z + w / 2 + .005, w * .42, w * .5)];
 // a louvred ventilator / cupola for a ridge, with a bell or pyramid cap
-const louvre = (x, y, z, w = .44, cap = 'bell') => [P('box', [w, w * 1.05, w], [x, y + w * .52, z], PLASTER),
+const louvre = (x, y, z, w = .44, cap = 'bell', col = SLATE2) => [P('box', [w, w * 1.05, w], [x, y + w * .52, z], PLASTER),
   ...[.3, .5, .7].map(t => P('box', [w * .72, .04, .02], [x, y + w * 1.05 * t + .02, z + w / 2 + .01], DWOOD, { r: [-.5, 0, 0] })),
-  P('box', [w + .1, .06, w + .1], [x, y + w * 1.07, z], DWOOD), P(cap, [w * 1.35, w * 1.1, w * 1.35], [x, y + w * 1.6, z], T), P('cone', [.08, .3, .08], [x, y + w * 2.25, z], GOLD)];
+  P('box', [w + .1, .06, w + .1], [x, y + w * 1.07, z], DWOOD), P(cap, [w * 1.35, w * 1.1, w * 1.35], [x, y + w * 1.6, z], col, { t: 'tile' }), P('box', [w * .5, .06, w * 1.38], [x, y + w * 1.12, z], T), P('cone', [.08, .3, .08], [x, y + w * 2.25, z], GOLD)];
 const crenels = (cx, y, cz, r, n, c, s = .22) => Array.from({ length: n }, (_, i) => { const a = i / n * PI * 2; return P('box', [s, s * 1.2, s * .8], [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r], c, { r: [0, -a, 0] }); });
 const spikes = (pts, h, c = '#8a6a44', lean = .2) => pts.map(([x, z]) => P('cone', [.16, h, .16], [x, h / 2, z], c, { r: [z > 0 ? lean : z < 0 ? -lean : 0, 0, x > 0 ? -lean * .5 : x < 0 ? lean * .5 : 0] }));
 const skull = (x, y, z, s = 1) => [P('sph', [.22 * s, .2 * s, .2 * s], [x, y, z], BONE), P('box', [.05 * s, .04 * s, .02 * s], [x - .05 * s, y, z + .1 * s], '#1c1410'), P('box', [.05 * s, .04 * s, .02 * s], [x + .05 * s, y, z + .1 * s], '#1c1410'),
@@ -324,14 +326,14 @@ const hall = { h: 4.8, piv: { flag: [1.0, 4.62, -.98] }, parts: [
   ...posts([-1.33, -.66, .66, 1.33], 2.08, 1.3, .95, TIMBER), ...both(P('box', [.08, 1.12, .06], [-1.0, 2.08, 1.31], TIMBER, { r: [0, 0, .62] })),
   ...posts([-1.36, -.45, .45, 1.36], 2.08, 0, .95, TIMBER).map(q => ({ ...q, s: [.07, .95, .1], p: [1.36, 2.08, q.p[0] * .95] })),
   // great roof with a cross gable over the entrance
-  ...roof(0, 2.62, -.05, 3.3, 1.85, 3.15),
+  ...roof(0, 2.62, -.05, 3.3, 1.85, 3.15, 0, GOLD, 'gable', PLASTER, SLATE2),
   // a dormer on the front slope and a gilded lantern-spire on the ridge
   ...dormer(-.15, 3.0, .95, .7),
   ...louvre(-.15, 3.48, -.05, .46),
   // keep tower at the back corner
   P('box', [.95, 3.3, .95], [1.0, 1.65, -.98], STONE), ...stonesX(.55, 1.45, 3.1, -.5, .2, 61, DSTONE, .06), P('box', [1.12, .2, 1.12], [1.0, 3.32, -.98], DSTONE),
   ...[-1, 1].flatMap(a => [P('box', [.26, .3, .14], [1.0 + a * .43, 3.55, -.55], STONE), P('box', [.26, .3, .14], [1.0 + a * .43, 3.55, -1.41], STONE), P('box', [.14, .3, .26], [1.43, 3.55, -.98 + a * .43], STONE), P('box', [.14, .3, .26], [.57, 3.55, -.98 + a * .43], STONE)]),
-  P('pyr', [1.05, 1.0, 1.05], [1.0, 3.95, -.98], T), P('cone', [.1, .3, .1], [1.0, 4.58, -.98], GOLD), P('box', [.04, .6, .04], [1.0, 4.62, -.98], DWOOD),
+  P('pyr', [1.05, 1.0, 1.05], [1.0, 3.95, -.98], SLATE2, { t: 'tile' }), P('box', [1.0, .1, 1.0], [1.0, 3.48, -.98], T), P('cone', [.1, .3, .1], [1.0, 4.58, -.98], GOLD), P('box', [.04, .6, .04], [1.0, 4.62, -.98], DWOOD),
   P('box', [.5, .3, .02], [1.27, 4.72, -.98], T, { a: 'flag' }), ...win(1.0, 2.55, -.49, .16, .3),
   // grand arched entrance with a crest and two great banners
   P('arch', [1.06, 1.25, .2], [0, .82, 1.3], DSTONE), P('arch', [.82, 1.05, .14], [0, .74, 1.36], '#3a2618'), P('box', [.05, .9, .02], [0, .64, 1.44], IRON),
@@ -347,7 +349,7 @@ const barracks = { h: 3.1, piv: { flag: [1.25, 2.95, .1] }, parts: [
   P('box', [2.65, .95, 2.15], [0, .78, 0], STONE), P('box', [2.74, .1, 2.24], [0, 1.28, 0], TIMBER),
   P('box', [2.6, .55, 2.1], [0, 1.6, 0], PLASTER), ...posts([-1.27, -.42, .42, 1.27], 1.6, 1.06, .55, TIMBER),
   ...[-1, 1].flatMap(sx => [P('box', [.44, 1.4, .44], [sx * 1.25, .7, 1.0], DSTONE), P('box', [.52, .1, .52], [sx * 1.25, 1.42, 1.0], STONE), ...crenels(sx * 1.25, 1.55, 1.0, .18, 4, STONE, .14)]),
-  ...roof(0, 1.9, 0, 3.15, 1.6, 2.65, 0, GOLD, 'hip'), ...louvre(0, 2.62, 0, .4, 'pyr'),
+  ...roof(0, 1.9, 0, 3.15, 1.6, 2.65, 0, GOLD, 'hip', PLASTER, TERRA), ...louvre(0, 2.62, 0, .4, 'pyr', TERRA),
   // fortified gate with a portcullis and a shield-and-swords crest
   P('arch', [1.0, 1.15, .18], [0, .72, 1.12], DSTONE), P('arch', [.78, .96, .1], [0, .64, 1.18], '#2a1c12'),
   ...[-.27, -.09, .09, .27].map(x => P('box', [.04, .86, .04], [x, .56, 1.24], IRON)), ...[.35, .62, .89].map(y => P('box', [.7, .04, .04], [0, y, 1.24], IRON)),
@@ -364,10 +366,10 @@ const barracks = { h: 3.1, piv: { flag: [1.25, 2.95, .1] }, parts: [
 
 const farm = { h: 2.6, piv: { mill: [.55, 1.95, .72] }, parts: [
   P('box', [1.25, .22, 1.0], [-.35, .11, -.32], DSTONE), P('box', [1.15, .7, .9], [-.35, .55, -.32], PLASTER), ...posts([-.9, -.35, .2], .55, .13, .7, TIMBER),
-  P('box', [1.2, .08, .95], [-.35, .92, -.32], TIMBER), ...roof(-.35, .96, -.32, 1.42, 1.15, 1.3, 0, null, 'gambrel'), P('box', [.3, .46, .06], [-.35, .38, .14], '#5d4128'),
+  P('box', [1.2, .08, .95], [-.35, .92, -.32], TIMBER), ...roof(-.35, .96, -.32, 1.42, 1.15, 1.3, 0, null, 'gambrel', PLASTER, TERRA), P('box', [.3, .46, .06], [-.35, .38, .14], '#5d4128'),
   // stout stone mill with a cap roof and big canvas sails
   P('cyl', [.7, .3, .7], [.55, .15, .32], DSTONE), P('cyl', [.62, 1.55, .62], [.55, .95, .32], STONE), P('cyl', [.68, .08, .68], [.55, 1.32, .32], DSTONE),
-  P('cyl', [.7, .1, .7], [.55, 1.74, .32], TIMBER), P('cone', [.86, .62, .86], [.55, 2.08, .32], T), P('cone', [.08, .24, .08], [.55, 2.48, .32], GOLD),
+  P('cyl', [.7, .1, .7], [.55, 1.74, .32], TIMBER), P('cone', [.86, .62, .86], [.55, 2.08, .32], SLATE2, { t: 'tile' }), P('cyl', [.72, .06, .72], [.55, 1.8, .32], T), P('cone', [.08, .24, .08], [.55, 2.48, .32], GOLD),
   P('box', [.16, .16, .2], [.55, 1.95, .7], DWOOD, { a: 'mill' }),
   ...[0, 1, 2, 3].flatMap(i => { const a = i * PI / 2 + PI / 4, cx = Math.sin(a) * .42, cy = Math.cos(a) * .42; return [P('box', [.04, .9, .04], [.55 + cx, 1.95 + cy, .74], DWOOD, { a: 'mill', r: [0, 0, -a] }), P('box', [.2, .66, .02], [.55 + Math.sin(a) * .5 + Math.cos(a) * .1, 1.95 + Math.cos(a) * .5 - Math.sin(a) * .1, .76], '#efe4c8', { a: 'mill', r: [0, 0, -a] })]; }),
   // crops, haystack, fence
@@ -384,7 +386,7 @@ const tower = { h: 5.3, piv: { flag: [0, 5.32, 0] }, parts: [
   // overhanging fighting platform on corbels, crenellated
   ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * PI / 4; return P('box', [.16, .32, .3], [Math.cos(a) * .62, 3.08, Math.sin(a) * .62], DSTONE, { r: [0, -a, 0] }); }),
   P('cyl', [1.6, .22, 1.6], [0, 3.3, 0], STONE), ...crenels(0, 3.56, 0, .7, 8, STONE, .26),
-  P('bell', [1.62, 1.5, 1.62], [0, 4.37, 0], T), P('cyl', [1.52, .06, 1.52], [0, 3.62, 0], GOLD), P('cone', [.1, .4, .1], [0, 5.22, 0], GOLD),
+  P('bell', [1.62, 1.5, 1.62], [0, 4.37, 0], SLATE2, { t: 'tile' }), P('cyl', [1.52, .06, 1.52], [0, 3.62, 0], GOLD), P('cyl', [1.0, .12, 1.0], [0, 4.2, 0], T), P('cone', [.1, .4, .1], [0, 5.22, 0], GOLD),
   P('box', [.04, .5, .04], [0, 5.25, 0], DWOOD), P('box', [.46, .26, .02], [.23, 5.32, 0], T, { a: 'flag' }),
   // arrow slits, lit
   P('box', [.08, .42, .05], [0, 1.2, .58], LAMP, { glow: 1 }), P('box', [.08, .4, .05], [0, 2.45, .5], LAMP, { glow: 1 }), P('box', [.08, .4, .05], [-.5, 2.45, 0], LAMP, { glow: 1, r: [0, PI / 2, 0] }),
@@ -394,7 +396,7 @@ const tower = { h: 5.3, piv: { flag: [0, 5.32, 0] }, parts: [
 
 const forge = { h: 2.7, piv: { hammer: [.5, .6, .6] }, parts: [
   P('box', [1.85, .26, 1.6], [0, .13, -.1], DSTONE), ...stonesX(-.9, .9, .35, .68, .22, 101),
-  P('box', [1.6, .85, 1.35], [0, .66, -.15], STONE), P('box', [1.68, .08, 1.42], [0, 1.1, -.15], TIMBER), ...roof(0, 1.1, -.15, 1.72, 1.3, 1.5, 0, null, 'wedge'),
+  P('box', [1.6, .85, 1.35], [0, .66, -.15], STONE), P('box', [1.68, .08, 1.42], [0, 1.1, -.15], TIMBER), ...roof(0, 1.1, -.15, 1.72, 1.3, 1.5, 0, null, 'wedge', PLASTER, SLATE2),
   // great chimney stack with a glowing hearth mouth
   P('box', [.56, 1.9, .56], [.48, 1.2, -.5], DSTONE), P('box', [.66, .12, .66], [.48, 2.18, -.5], STONE), P('box', [.3, .06, .3], [.48, 2.26, -.5], '#1c1814'),
   P('arch', [.66, .46, .08], [0, .5, .54], DSTONE), P('arch', [.5, .36, .06], [0, .47, .58], FIRE, { glow: 1 }),
@@ -415,7 +417,7 @@ const lodge = { h: 4.3, piv: { flag: [1.38, 2.35, 1.12] }, parts: [
   P('cyl', [2.7, 1.15, 2.7], [0, .87, 0], HIDE), ...[.45, .85, 1.25].map(y => P('cyl', [2.76, .07, 2.76], [0, y, 0], DHIDE)),
   ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i / 8 * PI * 2; return P('box', [.14, 1.4, .14], [Math.cos(a) * 1.36, .75, Math.sin(a) * 1.36], OWOOD); }),
   // two-tier hide roof lashed to a timber crown
-  P('cone', [3.6, 1.6, 3.6], [0, 2.2, 0], T), P('cyl', [3.0, .08, 3.0], [0, 1.72, 0], '#c9a46a'), P('cone', [2.3, 1.4, 2.3], [0, 2.95, 0], DHIDE), P('cyl', [1.6, .07, 1.6], [0, 2.6, 0], '#c9a46a'),
+  P('cone', [3.6, 1.6, 3.6], [0, 2.2, 0], THATCH, { t: 'tile' }), P('cyl', [3.0, .1, 3.0], [0, 1.72, 0], T), P('cone', [2.3, 1.4, 2.3], [0, 2.95, 0], DHIDE, { t: 'tile' }), P('cyl', [1.6, .07, 1.6], [0, 2.6, 0], '#c9a46a'),
   ...[[.35, 0], [-.35, 0], [0, .35], [0, -.35], [.25, .25], [-.25, -.25]].map(([rx, rz]) => P('box', [.11, 1.4, .11], [0, 3.6, 0], DWOOD, { r: [rx, 0, rz] })),
   // great tusks arching over the doorway and around the hall
   ...both(tusk(-.62, .2, 1.32, 1.8, .26, PI / 2, .15)), ...[0, 1, 2, 3].map(i => { const a = i / 4 * PI * 2 + PI / 4 + .5; return tusk(Math.cos(a) * 1.55, .1, Math.sin(a) * 1.55, 1.2, .2, -a + PI / 2); }),
@@ -431,7 +433,7 @@ const warcamp = { h: 3.0, piv: { flag: [1.18, 2.55, -1.0], pump: [-1.15, .52, 1.
   P('box', [2.7, .2, 2.2], [0, .1, -.1], '#5e4128'),
   P('box', [2.55, 1.15, 1.95], [0, .72, -.15], '#5e4128'), ...[.4, .8, 1.15].map(y => P('box', [2.6, .07, 2.0], [0, y, -.15], DWOOD)),
   ...posts([-1.27, -.42, .42, 1.27], .7, .83, 1.3, OWOOD, .16),
-  ...roof(0, 1.42, -.15, 2.95, 1.6, 2.5, 0, BONE, 'gable', DHIDE), ...[-.9, -.3, .3, .9].map(x => P('cone', [.1, .5, .1], [x, 2.35, -.15], BONE)),
+  ...roof(0, 1.42, -.15, 2.95, 1.6, 2.5, 0, BONE, 'gable', DHIDE, BARK), ...[-.9, -.3, .3, .9].map(x => P('cone', [.1, .5, .1], [x, 2.35, -.15], BONE)),
   P('box', [.4, 1.4, 2.6], [-1.42, .7, -.15], OWOOD, { r: [0, 0, .12] }), ...[-.9, -.3, .3].map(z => tusk(-1.55, .5, z, .9, .16, -PI / 2)),
   // spiked palisade out front with a gate gap
   ...spikes([[-1.38, 1.2], [-1.08, 1.28], [-.78, 1.3], [.78, 1.3], [1.08, 1.28], [1.38, 1.2]], 1.0), lash(-1.08, .5, 1.3, .7), lash(1.08, .5, 1.3, .7),
@@ -463,7 +465,7 @@ const spire = { h: 5.0, piv: { spin: [0, 4.45, 0], bob: [0, 4.45, 0] }, parts: [
   P('box', [1.1, .08, .08], [0, 1.2, .5], DWOOD, { r: [0, 0, .7] }), P('box', [1.1, .08, .08], [0, 1.2, -.5], DWOOD, { r: [0, 0, -.7] }),
   P('box', [.08, .08, 1.1], [.5, 1.9, 0], DWOOD, { r: [.7, 0, 0] }), P('box', [.08, .08, 1.1], [-.5, 1.9, 0], DWOOD, { r: [-.7, 0, 0] }),
   ...[.7, 1.5, 2.3].map(y => lash(0, y, .48, .9)),
-  P('cyl', [1.55, .22, 1.55], [0, 2.8, 0], DWOOD), P('box', [1.0, .66, 1.0], [0, 3.2, 0], HIDE), P('cone', [1.45, .95, 1.45], [0, 3.95, 0], T),
+  P('cyl', [1.55, .22, 1.55], [0, 2.8, 0], DWOOD), P('box', [1.0, .66, 1.0], [0, 3.2, 0], HIDE), P('cone', [1.45, .95, 1.45], [0, 3.95, 0], THATCH, { t: 'tile' }), P('cyl', [1.2, .1, 1.2], [0, 3.6, 0], T),
   ...[[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, z]) => tusk(x * .62, 2.85, z * .62, .8, .14, Math.atan2(x, z), .3)),
   ...[0, 1, 2].map(i => P('cone', [.06, .44, .06], [Math.cos(i * 2.1) * .2, 4.32, Math.sin(i * 2.1) * .2], BONE, { r: [Math.sin(i * 2.1) * -.4, 0, Math.cos(i * 2.1) * .4] })),
   P('ico', [.4, .4, .4], [0, 4.45, 0], '#9dff5a', { a: 'spin', glow: 1 }), P('ico', [.16, .16, .16], [0, 4.45, .32], '#c8ff9a', { a: 'spin', glow: 1 }),
@@ -473,7 +475,7 @@ const spire = { h: 5.0, piv: { spin: [0, 4.45, 0], bob: [0, 4.45, 0] }, parts: [
 
 const bonecraft = { h: 2.6, piv: { hammer: [-.05, .45, .6] }, parts: [
   P('box', [1.8, .2, 1.6], [0, .1, -.1], '#5e4128'), P('box', [1.6, .85, 1.35], [0, .6, -.15], '#5e4128'), ...[.35, .7].map(y => P('box', [1.64, .06, 1.4], [0, y, -.15], DWOOD)),
-  ...roof(0, 1.12, -.15, 1.75, 1.0, 1.75, 0, BONE, 'gable', DHIDE), ...[-.55, 0, .55].map(x => P('cone', [.08, .36, .08], [x, 1.75, -.15], BONE)),
+  ...roof(0, 1.12, -.15, 1.75, 1.0, 1.75, 0, BONE, 'gable', DHIDE, BARK), ...[-.55, 0, .55].map(x => P('cone', [.08, .36, .08], [x, 1.75, -.15], BONE)),
   P('cyl', [.34, 1.1, .34], [-.42, 1.5, -.5], DSTONE), P('cyl', [.42, .1, .42], [-.42, 2.05, -.5], IRON),
   // bone arch, a glowing green cauldron and a bone mallet that pounds while researching
   P('cyl', [.12, 1.0, .12], [-.78, .5, .78], BONE), P('cyl', [.12, 1.0, .12], [-.42, .5, .82], BONE), P('box', [.46, .09, .09], [-.6, 1.02, .8], BONE), ...skull(-.6, 1.17, .82, .7),
