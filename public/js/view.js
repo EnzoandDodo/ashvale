@@ -98,7 +98,8 @@ function geo(kind) {
 // Bake a list of [geometry, matrix, colour] into one geometry with vertex colours.
 // shadeH (buildings): bake a hand-painted look into the vertex colours: darker, cooler feet fading up into
 // sunlit tops, brighter upward faces, darker undersides, and a small colour wobble from part to part.
-function mergeParts(list, shadeH) {
+// unit (figures): a gentler version of the same bake, so feet sit in shade and shoulders and heads catch the light.
+function mergeParts(list, shadeH, unit) {
   const pos = [], nor = [], col = [], pat = [], c = new THREE.Color();
   let pi = 0;
   for (const [g0, B, hex, pt] of list) {
@@ -108,23 +109,24 @@ function mergeParts(list, shadeH) {
       const wob = 0.94 + 0.12 * ((Math.sin(++pi * 12.9898) * 43758.5453) % 1 + 1) % 1, foot = Math.min(1.3, shadeH * 0.4);
       for (let i = 0; i < p.length / 3; i++) {
         const y = p[i * 3 + 1], ny = n[i * 3 + 1], t = Math.max(0, Math.min(1, y / foot)), sm = t * t * (3 - 2 * t);
-        const k = wob * (0.58 + 0.42 * sm + 0.1 * Math.max(0, y / shadeH - 0.5)) * (ny > 0.55 ? 1.12 : ny < -0.5 ? 0.66 : 1);
+        const k = unit ? (0.97 + (wob - 1) * 0.4) * (0.7 + 0.3 * sm + 0.12 * Math.max(0, y / shadeH - 0.55)) * (ny > 0.55 ? 1.1 : ny < -0.5 ? 0.72 : 1)
+          : wob * (0.58 + 0.42 * sm + 0.1 * Math.max(0, y / shadeH - 0.5)) * (ny > 0.55 ? 1.12 : ny < -0.5 ? 0.66 : 1);
         col.push(c.r * k * (0.94 + 0.06 * sm), c.g * k * (0.96 + 0.04 * sm), c.b * k);
       }
     } else for (let i = 0; i < p.length / 3; i++) col.push(c.r, c.g, c.b);
-    if (shadeH) for (let i = 0; i < p.length / 3; i++) pat.push(pt || 0);
+    if (shadeH && !unit) for (let i = 0; i < p.length / 3; i++) pat.push(pt || 0);
     g.dispose();
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  if (shadeH) out.setAttribute('pat', new THREE.Float32BufferAttribute(pat, 1));
+  if (shadeH && !unit) out.setAttribute('pat', new THREE.Float32BufferAttribute(pat, 1));
   out.computeBoundingSphere(); return out;
 }
 
 export class View {
   constructor(canvas, overlay) {
     this.canvas = canvas; this.ov = overlay; this.ctx = overlay.getContext('2d');
-    this.an = {}; this.whiteC = new THREE.Color(1, 1, 1); this.anDead = { swing: -0.6, armL: -0.4, headX: 0.4 }; this.pctx = {};
+    this.an = {}; this.whiteC = new THREE.Color(1, 1, 1); this.anDead = { swing: -0.6, armL: -0.4, headX: 0.4, cape: 0.5, legL: -0.25, legR: 0.15 }; this.pctx = {};
     this.ents = new Map(); this.sel = new Set(); this.hover = 0; this.mySlot = 0; this.teams = [1, 2, 3, 4];
     this.cam = { x: 32, z: 40, d: 30, tx: 32, tz: 40, td: 30, pitch: 0.98 };
     this.snapInt = 0.05; this.clock = 0; this.fxMax = 0; this.trSeen = 0; this.removed = new Set();
@@ -564,7 +566,7 @@ export class View {
     const meshes = groups.map(g => {
       const [q0, B0] = g.parts[0]; let geom, mat, B = new THREE.Matrix4();
       if (g.glow) { geom = mergeParts(g.parts.map(([q, Bq]) => [this.geos[q.g], Bq, '#ffffff'])); if (!gm.has(q0.c)) gm.set(q0.c, this.mat(q0.c, { flat: true, glow: 2.4 })); mat = gm.get(q0.c); }
-      else { geom = mergeParts(g.parts.map(([q, Bq]) => [this.geos[q.g], Bq, g.team ? (q.c === T2 ? '#8a8a8a' : '#ffffff') : q.c, isB ? patOf(q) : 0]), isB ? M.h : 0); mat = isB ? (g.metal ? mv.metalB : mv.plainB) : g.metal ? mv.metal : mv.plain; }
+      else { geom = mergeParts(g.parts.map(([q, Bq]) => [this.geos[q.g], Bq, g.team ? (q.c === T2 ? '#8a8a8a' : '#ffffff') : q.c, isB ? patOf(q) : 0]), M.h, !isB); mat = isB ? (g.metal ? mv.metalB : mv.plainB) : g.metal ? mv.metal : mv.plain; }
       const mesh = new THREE.InstancedMesh(geom, mat, cap);
       mesh.castShadow = true; mesh.receiveShadow = isB; mesh.frustumCulled = false; mesh.count = 0; mesh.setColorAt(0, tmpC.set(1, 1, 1));
       this.scene.add(mesh);
@@ -1133,49 +1135,77 @@ export class View {
       const moving = e.spd > 0.4 ? 1 : 0, an = this.an;
       const caster = k.proj && (k.hero || k.id === 'hexer' || k.id === 'priest' || k.id === 'mender'), bow = k.proj && !caster && k.id !== 'spearman', beast = !!(this.km[e.k].model.piv && this.km[e.k].model.piv.jaw);
       const leg = Math.sin(e.walk) * (beast ? 0.85 : k.hero ? 0.6 : 0.7) * moving, bob = Math.abs(Math.sin(e.walk)) * (beast ? 0.07 : 0.05) * moving;
-      let swing = 0, armL = 0, head = 0, headX = 0, jaw = 0, tilt = 0, lunge = 0, roll = 0, breathe = 0;
+      let swing = 0, armL = 0, head = 0, headX = 0, jaw = 0, tilt = 0, lunge = 0, roll = 0, breathe = 0, twist = 0, hop = 0, squash = 0, cape = 0;
       if (!k.b) {
-        // walking swings the arms against the legs; standing still breathes and glances around
-        if (moving) { armL = -leg * 0.75; swing = leg * 0.55; tilt += beast ? 0 : 0.06; }
-        else {
-          breathe = Math.sin(now * 2.2 + e.id) * 0.02;
+        // walking: a heavy, bouncy stride, arms pumping against the legs, hips rolling and shoulders turning with each step;
+        // standing still: breathing, shifting weight from foot to foot and glancing around
+        if (moving) {
+          armL = -leg * 0.8; swing = leg * 0.6; tilt += beast ? 0.02 : k.hero ? 0.09 : 0.07;
+          if (!beast) { roll += Math.sin(e.walk) * 0.045; twist = Math.sin(e.walk) * 0.1; squash = -Math.cos(e.walk * 2) * 0.025; }
+          else { tilt += Math.sin(e.walk * 2) * 0.05; squash = Math.cos(e.walk * 2) * 0.02; }
+          cape = 0.32 + 0.1 * Math.sin(e.walk * 2 + 0.6);
+        } else {
+          breathe = Math.sin(now * 2.2 + e.id) * 0.02; roll += Math.sin(now * 0.8 + e.id * 1.7) * 0.018;
+          cape = 0.05 + 0.05 * Math.sin(now * 1.6 + e.id) + 0.02 * Math.sin(now * 4.1 + e.id * 2);
           if ((e.lookT = (e.lookT || 0) - dt) <= 0) { e.lookT = 2 + Math.random() * 4; e.lookTo = Math.random() < 0.45 ? 0 : (Math.random() - 0.5) * 1.3; }
           e.look = (e.look || 0) + ((e.lookTo || 0) - (e.look || 0)) * Math.min(1, dt * 3); head = e.look;
+          // now and then an idle flourish: soldiers heft their weapon, casters raise their staff, beasts sniff the ground and shake
+          if (e.job !== JOB.fight && !(e.swingT > 0) && e.st !== 'g' && e.st !== 'b' && e.st !== 's') {
+            e.fidT = (e.fidT ?? 4 + (e.id % 7)) - dt;
+            if (e.fidT < 0) {
+              const t = -e.fidT / 1.3, p = Math.sin(Math.min(1, t) * PI);
+              if (beast) { headX = 0.6 * p; head = Math.sin(t * 18) * 0.3 * p; roll += Math.sin(t * 30) * 0.06 * p; }
+              else if (caster) { swing = -1.3 * p; armL = -0.3 * p; headX = -0.2 * p; }
+              else { swing = -1.1 * p + Math.sin(t * PI * 2) * 0.2 * p; twist = 0.25 * p; headX = 0.1 * p; }
+              if (t >= 1) e.fidT = 6 + Math.random() * 8;
+            }
+          }
         }
         // battle stance: weapons raised, bows drawn, staffs held out, beasts crouched and snarling
         if (e.job === JOB.fight && !moving && !(e.swingT > 0)) {
-          head = 0;
-          if (bow) { armL = -1.45; swing = -1.3 + Math.sin(now * 3 + e.id) * 0.04; }
-          else if (caster) { swing = -0.7 + Math.sin(now * 4 + e.id) * 0.06; armL = -0.4; }
-          else if (beast) { headX = 0.15; jaw = 0.15 + 0.1 * Math.sin(now * 9 + e.id); }
-          else { swing = -0.55 + Math.sin(now * 5 + e.id) * 0.1; armL = -0.45; tilt += 0.05; }
+          head = 0; const bb = Math.sin(now * 5 + e.id);
+          if (bow) { armL = -1.45; swing = -1.3 + Math.sin(now * 3 + e.id) * 0.04; twist = -0.25; }
+          else if (caster) { swing = -0.7 + Math.sin(now * 4 + e.id) * 0.06; armL = -0.5 + Math.sin(now * 4 + e.id + 1) * 0.08; twist = 0.1; }
+          else if (beast) { headX = 0.2; jaw = 0.15 + 0.1 * Math.sin(now * 9 + e.id); tilt += 0.08; squash = -0.04; }
+          else { swing = -0.6 + bb * 0.1; armL = -0.5; tilt += 0.07; twist = -0.12; squash = -0.03 + bb * 0.012; }
         }
         if (e.swingT > 0) {
           const t = e.swingT, p = Math.sin(t * PI); head = 0;
-          if (bow) { armL = -1.5; swing = t < 0.2 ? -1.5 + t * 2 : -1.1 - (t - 0.2) * 0.3; tilt -= 0.1 * p; lunge -= 0.06 * p; }
-          else if (caster) { swing = -1.6 * p; armL = -0.6 * p; tilt -= 0.1 * p; headX = -0.15 * p; }
-          else if (beast) { headX = 0.35 * p; jaw = 0.8 * p; lunge += 0.28 * p; tilt += 0.1 * p; }
-          else {
-            // wind up overhead, strike down hard, recover
-            swing = t < 0.4 ? -2.5 * (t / 0.4) : t < 0.55 ? -2.5 + 2.1 * ((t - 0.4) / 0.15) : -0.4 * (1 - (t - 0.55) / 0.45);
-            const st = t > 0.4 && t < 0.7 ? Math.sin((t - 0.4) / 0.3 * PI) : 0;
-            armL = -0.55; tilt += t < 0.4 ? -0.08 * t / 0.4 : 0.24 * st; lunge += 0.22 * st; headX = 0.18 * st;
+          if (bow) {
+            // draw back, loose with a snap of recoil
+            armL = -1.5; swing = t < 0.2 ? -1.5 + t * 2 : -1.1 - (t - 0.2) * 0.3; twist = -0.3 + 0.15 * p;
+            const rc = t > 0.18 && t < 0.5 ? Math.sin((t - 0.18) / 0.32 * PI) : 0; tilt -= 0.14 * rc; lunge -= 0.09 * rc;
+          } else if (caster) {
+            // gather power low, then thrust the staff up and forward
+            const up = t < 0.35 ? -0.4 * (t / 0.35) : -0.4 + -1.6 * Math.sin(Math.min(1, (t - 0.35) / 0.3) * PI / 2) * (t > 0.75 ? 1 - (t - 0.75) / 0.25 : 1);
+            swing = up; armL = -0.9 * p; tilt += t < 0.35 ? 0.08 * t / 0.35 : -0.14 * p; headX = -0.2 * p; squash = t < 0.35 ? -0.05 * t / 0.35 : 0.04 * p; cape += 0.3 * p;
+          } else if (beast) {
+            // crouch, pounce and snap
+            const cr = t < 0.3 ? t / 0.3 : 0, le = t >= 0.3 ? Math.sin(Math.min(1, (t - 0.3) / 0.6) * PI) : 0;
+            headX = 0.4 * le - 0.15 * cr; jaw = 0.9 * le; lunge += 0.34 * le - 0.06 * cr; tilt += 0.14 * le - 0.08 * cr; hop = 0.12 * le; squash = -0.07 * cr;
+          } else {
+            // anticipation: coil back and wind up overhead; strike down hard turning the shoulders through; follow through and recover
+            swing = t < 0.4 ? -2.6 * (t / 0.4) ** 0.8 : t < 0.52 ? -2.6 + 2.9 * ((t - 0.4) / 0.12) : 0.3 - 0.3 * ((t - 0.52) / 0.48) ** 0.6;
+            const st = t > 0.4 && t < 0.72 ? Math.sin((t - 0.4) / 0.32 * PI) : 0, wu = t < 0.4 ? t / 0.4 : 0;
+            armL = -0.55 - 0.3 * wu + 0.2 * st; tilt += -0.12 * wu + 0.28 * st; lunge += -0.05 * wu + 0.26 * st; headX = 0.2 * st - 0.1 * wu;
+            twist = -0.35 * wu + 0.42 * st; squash = -0.06 * st + 0.03 * wu; cape += 0.35 * st;
           }
         }
-        if (e.st === 's') { swing = -2.6 - 0.2 * Math.sin(now * 10); armL = -2.4 - 0.2 * Math.sin(now * 10 + 1); tilt -= 0.14; headX = -0.3; }
+        if (e.st === 's') { swing = -2.6 - 0.2 * Math.sin(now * 10); armL = -2.4 - 0.2 * Math.sin(now * 10 + 1); tilt -= 0.14; headX = -0.3; cape = 0.25 + 0.12 * Math.sin(now * 9 + e.id); squash = 0.03 * Math.sin(now * 10); }
         else if (e.st === 'g' || e.st === 'b') {
-          const ph = Math.abs(Math.sin(now * 5 + e.id)); swing = -ph * 1.6; armL = swing * 0.85; tilt += ph * 0.1; head = 0; headX = 0.2;
+          const ph = Math.abs(Math.sin(now * 5 + e.id)); swing = -ph * 1.7; armL = swing * 0.85; tilt += ph * 0.14; head = 0; headX = 0.2; squash = -(1 - ph) * 0.04; twist = -ph * 0.12;
           if (e.wph > 0.2 && ph <= 0.2 && !this.quiet && this.onScreen(e)) this.workSound(e);
           e.wph = ph;
         }
         // flinch when hit; sway and hang the head when nearly dead
-        if (e.hitA > 0) { e.hitA = Math.max(0, e.hitA - dt * 5); tilt -= 0.3 * e.hitA; lunge -= 0.12 * e.hitA; headX -= 0.25 * e.hitA; }
+        if (e.hitA > 0) { e.hitA = Math.max(0, e.hitA - dt * 5); const h = e.hitA * e.hitA; tilt -= 0.34 * h; lunge -= 0.14 * h; headX -= 0.3 * h; squash -= 0.05 * h; twist += 0.15 * h * (e.id % 2 ? 1 : -1); cape += 0.25 * h; }
         const hr = e.hp / maxHpOf(k, e.ex);
         if (hr < 0.3 && !moving) { roll = Math.sin(now * 2.2 + e.id) * 0.06; headX += 0.2; }
         // badly wounded units limp: one stiff leg, a lurching gait, head down
         if (hr < 0.5 && moving && !beast) { e.limp = 1; roll += Math.sin(e.walk) * 0.07; headX += 0.12; } else e.limp = 0;
       }
-      an.legL = e.limp ? leg * 0.35 : leg; an.legR = -leg; an.armL = armL; an.swing = swing; an.head = head; an.headX = headX; an.jaw = jaw;
+      an.legL = e.limp ? leg * 0.35 : leg; an.legR = -leg; an.armL = armL; an.swing = swing; an.head = head; an.headX = headX; an.jaw = jaw; an.cape = cape;
+      if (!k.b && !moving && !beast && (e.job === JOB.fight || e.swingT > 0)) { an.legL = -0.18; an.legR = 0.22; } // feet planted in a fighting stance
       an.tail = Math.sin(now * (moving ? 11 : 3) + e.id) * (moving ? 0.25 : 0.4);
       const bhr = k.b ? e.hp / k.hp : 1;
       an.flag = (Math.sin(now * 3.2 + e.id) * 0.32 + Math.sin(now * 7.7 + e.id * 2) * 0.1) * (bhr < 0.25 ? 0.3 : 1);
@@ -1201,7 +1231,7 @@ export class View {
           if (top && Math.random() < 6 * dt) { const a = Math.random() * 6.28; this.fx.add({ x: e.rx + Math.cos(a) * r * 0.8, y: y + 0.1, z: e.rz + Math.sin(a) * r * 0.8, vx: 0, vy: rnd(0.8, 1.6), vz: 0, life: rnd(0.6, 1), s0: 0.1, s1: 0.02, c: [col[0] * 2.5, col[1] * 2.5, col[2] * 2.5], w: 1, g: 0, drag: 0.2 }); } }
       }
       const cons = k.b && e.st === 'c', rise = cons ? 1 - e.ex / 63 : 0, grow = 1 - rise * 0.9;
-      tmpQ.setFromAxisAngle(UP, k.b ? 0 : e.rf);
+      tmpQ.setFromAxisAngle(UP, k.b ? 0 : e.rf + twist);
       if (k.b && !k.neutral && !cons) {
         // damage stages: crossing 75%, 50%, 25% shakes loose a burst of rubble; below 25% the building leans
         const tier = bhr > 0.75 ? 0 : bhr > 0.5 ? 1 : bhr > 0.25 ? 2 : 3;
@@ -1224,7 +1254,7 @@ export class View {
       } else if (lunge) { jx = Math.sin(e.rf) * lunge; jz = Math.cos(e.rf) * lunge; }
       // a finished building settles with a springy bounce
       let pop = 0; if (e.doneT != null) { const a = now - e.doneT; if (a < 0.9) pop = Math.sin(a * 17) * Math.exp(-a * 5.5) * 0.09; else e.doneT = null; }
-      tmpM.compose(tmpV.set(e.rx + jx, y + bob - rise * M.h * s * 0.92, e.rz + jz), tmpQ, tmpS.set(s * (1 - pop * 0.5), s * (1 + breathe + pop), s * (1 - pop * 0.5)));
+      tmpM.compose(tmpV.set(e.rx + jx, y + bob + hop - rise * M.h * s * 0.92, e.rz + jz), tmpQ, tmpS.set(s * (1 - pop * 0.5 - squash * 0.5), s * (1 + breathe + pop + squash), s * (1 - pop * 0.5 - squash * 0.5)));
       // damaged buildings char darker; badly hurt units pulse red
       const char = k.b && !k.neutral && !cons ? 0.55 + 0.45 * Math.min(1, e.hp / k.hp / 0.7) : 1;
       const fl = 1 + e.flash * 1.6, dim = (cons ? 0.55 : 1) * char;
@@ -1256,8 +1286,12 @@ export class View {
         const f = Math.min(1, a / 1.8); tmpQ.setFromAxisAngle(XAX, 0.18 * f * c.side).multiply(tmpQ2.setFromAxisAngle(ZAX, 0.12 * f));
         tmpM.compose(tmpV.set(c.rx, y - f * f * M.h * s * 0.9, c.rz), tmpQ, tmpS.set(s * (1 + 0.08 * f), s * (1 - 0.55 * f), s * (1 + 0.08 * f)));
       } else {
-        const f = Math.min(1, a / 0.4); tmpQ.setFromAxisAngle(UP, c.rf).multiply(tmpQ2.setFromAxisAngle(XAX, -f * 1.45)).multiply(tmpQ2.setFromAxisAngle(ZAX, 0.3 * f * c.side));
-        tmpM.compose(tmpV.set(c.rx, y + 0.12 * f - Math.max(0, a - 0.9) * 0.7, c.rz), tmpQ, tmpS.set(s, s, s));
+        const st = Math.min(1, a / 0.16), fl = Math.max(0, Math.min(1, (a - 0.12) / 0.38)), ff = fl * fl, bn = a > 0.5 ? Math.sin(Math.min(1, (a - 0.5) / 0.25) * PI) * 0.12 : 0;
+        const beastC = !!(M.piv && M.piv.jaw), sink = Math.max(0, a - 0.95) * 0.7;
+        if (beastC) tmpQ.setFromAxisAngle(UP, c.rf).multiply(tmpQ2.setFromAxisAngle(ZAX, (ff * 1.5 - bn) * c.side)).multiply(tmpQ2.setFromAxisAngle(XAX, 0.15 * st));
+        else tmpQ.setFromAxisAngle(UP, c.rf + 0.2 * st * c.side).multiply(tmpQ2.setFromAxisAngle(XAX, -0.2 * st * (1 - fl) - ff * 1.5 + bn)).multiply(tmpQ2.setFromAxisAngle(ZAX, 0.3 * ff * c.side));
+        const buck = (1 - fl) * st * 0.08;
+        tmpM.compose(tmpV.set(c.rx - Math.sin(c.rf) * 0.18 * st, y + 0.1 * ff + bn * 0.3 - sink, c.rz - Math.cos(c.rf) * 0.18 * st), tmpQ, tmpS.set(s * (1 + buck * 0.5), s * (1 - buck), s * (1 + buck * 0.5)));
       }
       const dimc = Math.max(0.15, 0.6 - a * 0.25);
       this.pose(km, i, tmpM, this.anDead, tcols[c.o] || tcols[4], dimc, null);
