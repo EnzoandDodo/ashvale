@@ -571,8 +571,10 @@ export class View {
     this.ckm = Object.fromEntries(Object.entries(CRITTERS).map(([id, M]) => [id, this.makeKM(M, id === 'bird' ? 40 : 60, false)]));
   }
   // Merge a model's parts into a few instanced meshes: one per animation group and material, plus one per glowing part.
-  makeKM(M, cap, isB) {
+  makeKM(M, cap, isB, ghost) {
     const pv = pivots(M), groups = [], byKey = new Map();
+    // ghost: a see-through copy of a building, shown where a worker has been sent to build it
+    const gh = ghost && (this.ghostMat ||= new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false }));
     const mv = this.vcMats ||= { plain: this.mat('#ffffff', { flat: true, vc: true, rim: 0.22 }), metal: this.mat('#ffffff', { flat: true, vc: true, metal: 0.5, rough: 0.42, rim: 0.22 }),
       plainB: this.mat('#ffffff', { flat: true, vc: true, rim: 0.18, colorNode: this.patNode() }), metalB: this.mat('#ffffff', { flat: true, vc: true, metal: 0.5, rough: 0.42, rim: 0.18 }) };
     const gm = this.glowMats ||= new Map();
@@ -588,8 +590,9 @@ export class View {
       const [q0, B0] = g.parts[0]; let geom, mat, B = new THREE.Matrix4();
       if (g.glow) { geom = mergeParts(g.parts.map(([q, Bq]) => [this.geos[q.g], Bq, '#ffffff'])); if (!gm.has(q0.c)) gm.set(q0.c, this.mat(q0.c, { flat: true, glow: 2.4 })); mat = gm.get(q0.c); }
       else { geom = mergeParts(g.parts.map(([q, Bq]) => [this.geos[q.g], Bq, g.team ? (q.c === T2 ? '#8a8a8a' : '#ffffff') : q.c, isB ? patOf(q) : 0]), M.h, !isB); mat = isB ? (g.metal ? mv.metalB : mv.plainB) : g.metal ? mv.metal : mv.plain; }
+      if (gh) mat = gh;
       const mesh = new THREE.InstancedMesh(geom, mat, cap);
-      mesh.castShadow = true; mesh.receiveShadow = isB; mesh.frustumCulled = false; mesh.count = 0; mesh.setColorAt(0, tmpC.set(1, 1, 1));
+      mesh.castShadow = !gh; mesh.receiveShadow = isB && !gh; if (gh) mesh.renderOrder = 2; mesh.frustumCulled = false; mesh.count = 0; mesh.setColorAt(0, tmpC.set(1, 1, 1));
       this.scene.add(mesh);
       const P0 = g.a && pv[g.a + g.j], gc = g.glow ? new THREE.Color(q0.c) : null;
       const hot = !!gc && gc.r > 0.8 && gc.g < 0.6 && gc.b < 0.3;
@@ -658,7 +661,26 @@ export class View {
   ownerHex(o) { const r = this.rel(o); return this.fof && FOF[r] ? FOF[r] : o === NEUTRAL ? FOF.neutral : o === CREEP ? FOF.creep : TEAM_COLORS[o] || '#999'; }
   refreshCols() { for (let o = 0; o < 6; o++) this.ocols[o].set(this.ownerHex(o)); }
   // ---------- state from snapshots ----------
-  reset() { this.appliedOnce = false; this.pings = []; this.marks = []; this.corpses = []; this.combat = 0; if (this.explored) this.explored.fill(0); this.ents.clear(); this.sel.clear(); this.fxMax = 0; this.trSeen = 0; this.parts.length = 0; this.arrows.length = 0; this.fx.clear(); this.rings.length = 0; this.floaters.length = 0; this.last = null; }
+  // A building the player has ordered: drawn as a see-through ghost on its site until the worker starts it
+  // (or the order is dropped). k: kind index, tx/ty: the tile clicked, w: the worker's id.
+  addPlan(k, tx, ty, w) { (this.plans ||= []).push({ k, tx, ty, w, t: this.clock || 0 }); }
+  drawPlans(now) {
+    const ps = this.plans || (this.plans = []), used = new Map();
+    this.plans = ps.filter(pl => {
+      const k = KINDS[pl.k], f = footprint(k.size, pl.tx, pl.ty), w = this.ents.get(pl.w), age = now - pl.t;
+      if (!w || w.st === 'd' || age > 120 || (age > 1.2 && w.job !== JOB.build)) return false;
+      for (const e of this.ents.values()) if (e.k === pl.k && Math.abs(e.x - f.cx) < 0.1 && Math.abs(e.z - f.cz) < 0.1) return false; // started
+      const km = (this.gkm ||= [])[pl.k] || (this.gkm[pl.k] = this.makeKM(MODELS[k.id], 8, true, true));
+      const i = used.get(pl.k) || 0; if (i >= 8) return true; used.set(pl.k, i + 1);
+      const M = km.model, s = M.s || 1, rise = Math.min(1, age * 4);
+      tmpM.compose(tmpV.set(f.cx, this.heightAt(f.cx, f.cz) - (1 - rise) * 0.4, f.cz), tmpQ.identity(), tmpS.set(s, s * (0.9 + 0.1 * rise), s));
+      this.pose(km, i, tmpM, this.anPlan ||= { sway: 0, flag: 0 }, (this.ocols || this.tcols)[w.o] || this.tcols[4], 1, null);
+      return true;
+    });
+    if (this.ghostMat) this.ghostMat.opacity = 0.34 + 0.1 * Math.sin(now * 3.2);
+    for (const [ki, km] of (this.gkm || []).entries()) if (km) { const n = used.get(ki) || 0; for (const p of km.meshes) { p.mesh.count = n; p.mesh.visible = n > 0; if (n) { p.mesh.instanceMatrix.needsUpdate = true; if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true; } } }
+  }
+  reset() { this.plans = []; this.appliedOnce = false; this.pings = []; this.marks = []; this.corpses = []; this.combat = 0; if (this.explored) this.explored.fill(0); this.ents.clear(); this.sel.clear(); this.fxMax = 0; this.trSeen = 0; this.parts.length = 0; this.arrows.length = 0; this.fx.clear(); this.rings.length = 0; this.floaters.length = 0; this.last = null; }
   apply(s, opt = {}) {
     const now = this.clock, seen = new Set(); let bChanged = false;
     this.last = s;
@@ -1299,6 +1321,7 @@ export class View {
       }
     }
     // Fallen units topple and sink; destroyed buildings tilt and collapse into the ground.
+    this.drawPlans(now);
     this.corpses = this.corpses.filter(c => now - c.t < (KINDS[c.k].b ? 2.2 : 1.8));
     for (const c of this.corpses) {
       const k = KINDS[c.k], km = this.km[c.k]; if (!km) continue; const i = counts[c.k]; if (i >= km.cap) continue; counts[c.k]++;

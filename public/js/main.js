@@ -402,7 +402,7 @@ class Game {
       const k = KI[t.kind]; if (!this.canAfford(k)) return this.setTarget(null);
       const ws = this.units().filter(e => KINDS[e.k].worker); if (!ws.length) return this.setTarget(null);
       ws.sort((a, b) => Math.hypot(a.rx - tx, a.rz - ty) - Math.hypot(b.rx - tx, b.rz - ty));
-      this.issue({ k: 'b', u: [ws[0].id], kind: t.kind, x: tx, z: ty }); this.spendFx(k); audio.play('ackWork');
+      this.issue({ k: 'b', u: [ws[0].id], kind: t.kind, x: tx, z: ty }); this.spendFx(k); audio.play('ackWork'); view.addPlan(KINDS.indexOf(k), tx, ty, ws[0].id);
       if (shift) { t.at = null; return; }
     }
     this.setTarget(null);
