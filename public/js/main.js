@@ -1800,15 +1800,21 @@ function loop(t) {
 async function boot() {
   // safe mode (?safe=1): no shadows or bloom, for weak or unusual GPUs
   const safe = /[?&]safe=1/.test(location.search);
+  // the graphics chip crashed last time: start lighter (shadows and bloom off; the player can turn them back on)
+  if (store.get('gpuLost', false)) { settings.shadows = false; settings.bloom = false; store.set('settings', settings); store.set('gpuLost', false); }
+  view.onGpuLost = () => { if (!store.get('gpuLost', false)) { store.set('gpuLost', true); console.warn('graphics context lost'); } };
   try { await view.init({ shadows: settings.shadows && !safe, bloom: settings.bloom && !safe, scale: safe ? Math.min(1, settings.scale || 1) : settings.scale, forceWebGL: forceWebGL() }); }
   catch (e) {
     console.error(e);
     // recover on its own: reload once in WebGL 2, then once more in safe mode, before giving up
     const add = q => location.replace(location.pathname + (location.search ? location.search + '&' : '?') + q + location.hash);
-    if (!forceWebGL()) { add('gl=1'); return; }
-    if (!safe) { add('safe=1'); return; }
+    if (e && e.code !== 'nogl') {
+      if (!forceWebGL()) { add('gl=1'); return; }
+      if (!safe) { add('safe=1'); return; }
+    }
     // say what failed, so a report from an unusual browser (cars, TVs, consoles) can be traced
-    const bt = $('#boot'); bt.textContent = view.renderer && view.backend ? tl('The game could not start.') : tl('This browser cannot start WebGPU or WebGL 2. Try a recent Chrome, Edge or Safari.');
+    const bt = $('#boot'); bt.textContent = e && e.code === 'nogl' ? tl('This browser has 3D graphics (WebGL) switched off right now. This usually happens after the graphics chip crashed: close the browser completely and open it again (in a car, restart the touchscreen), then reload.')
+      : view.renderer && view.backend ? tl('The game could not start.') : tl('This browser cannot start WebGPU or WebGL 2. Try a recent Chrome, Edge or Safari.');
     const d = document.createElement('div'); d.style.cssText = 'font-size:12px;opacity:.7;margin-top:10px;word-break:break-word';
     d.textContent = String(e && (e.message || e)).slice(0, 300) + ' — ' + navigator.userAgent; bt.append(d); return;
   }

@@ -150,8 +150,18 @@ export class View {
       } catch (e) { console.warn('WebGPU could not start, using WebGL 2', e); force = true; }
     }
     this.fellBack = force && !opts.forceWebGL;
+    if (force) {
+      // WebGL 2 must hand out a context; if a scratch canvas gets none, the browser has 3D switched off or blocked
+      // (often after the graphics chip crashed), so say that instead of failing deep inside the renderer.
+      const t = document.createElement('canvas'), gl2 = t.getContext('webgl2');
+      if (!gl2) { const e = new Error(document.createElement('canvas').getContext('webgl') ? 'WebGL 2 is not available (only WebGL 1)' : 'WebGL is switched off or blocked in this browser'); e.code = 'nogl'; throw e; }
+      const lose = gl2.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+    }
     const r = this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: true, forceWebGL: force });
     await r.init();
+    // if the graphics chip gives up mid-game, remember it, so the next start uses lighter settings
+    this.canvas.addEventListener('webglcontextlost', () => this.onGpuLost && this.onGpuLost());
+    if (r.backend && r.backend.device && r.backend.device.lost) r.backend.device.lost.then(i => { if (i && i.reason !== 'destroyed' && this.onGpuLost) this.onGpuLost(); });
     this.backend = r.backend && r.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.08;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
